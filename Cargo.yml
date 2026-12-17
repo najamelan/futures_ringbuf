@@ -69,14 +69,14 @@ dependencies:
 
   # private deps
   #
-  rand       : { version: ^0.8, optional: true }
-  rand_chacha: { version: ^0.3, optional: true }
+  rand       : { version: ^0.10, optional: true }
+  rand_chacha: { version: ^0.10, optional: true }
 
 dev-dependencies:
 
   pretty_assertions : ^1
   futures-test      : ^0.3
-  asynchronous-codec: ^0.6
+  asynchronous-codec: ^0.7
   assert_matches    : ^1
   ergo-pin          : ^0.1
   tokio             : { version: ^1, features: [ io-util ] }
@@ -101,7 +101,7 @@ target:
 
     dependencies:
 
-      getrandom: { version: ^0.2, features: [ js ], optional: true }
+      getrandom: { version: ^0.4, features: [ wasm_js ], optional: true }
 
     dev-dependencies:
 

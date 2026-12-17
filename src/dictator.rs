@@ -1,9 +1,9 @@
 use
 {
-	log         :: { *                                                                            } ,
-	rand        :: { distributions::uniform::SampleUniform, thread_rng, Rng, RngCore, SeedableRng } ,
-	rand_chacha :: { ChaCha8Rng                                                                   } ,
-	std         :: { fmt, ops::Range                                                              } ,
+	log         :: { *                                                            } ,
+	rand        :: { distr::uniform::SampleUniform, rng, Rng, RngExt, SeedableRng } ,
+	rand_chacha :: { ChaCha8Rng                                                   } ,
+	std         :: { fmt, ops::Range                                              } ,
 };
 
 
@@ -36,7 +36,7 @@ impl Dictator
 	//
 	pub fn please( &mut self, question: &str, prob: f64 ) -> bool
 	{
-		let answer = self.rng.gen_bool( prob );
+		let answer = self.rng.random_bool( prob );
 
 		trace!( "dictator please {}, answer: {}", question, answer );
 		answer
@@ -47,7 +47,7 @@ impl Dictator
 	//
 	pub fn pick<Idx: SampleUniform + fmt::Debug + Copy + PartialOrd>( &mut self, what: &str, range: Range<Idx> ) -> Idx
 	{
-		let pick = self.rng.gen_range( range.clone() );
+		let pick = self.rng.random_range( range.clone() );
 
 		trace!( "dictator pick {} from {:?}, answer: {:?}", what, range, pick );
 		pick
@@ -66,7 +66,7 @@ impl Dictator
 	//
 	pub fn new_seed() -> u64
 	{
-		thread_rng().next_u64()
+		rng().next_u64()
 	}
 }
 
