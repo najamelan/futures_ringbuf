@@ -1,4 +1,4 @@
-use crate::{ import::*, RingBuffer };
+use crate::{ import::*, ReadHalf, RingBuffer, WriteHalf };
 
 
 /// Represents a network endpoint. This is for duplex connection mocking. Each direction has a separate
@@ -25,8 +25,8 @@ use crate::{ import::*, RingBuffer };
 //
 pub struct Endpoint
 {
-	writer: WriteHalf< RingBuffer<u8> > ,
-	reader: ReadHalf < RingBuffer<u8> > ,
+	writer: WriteHalf<u8> ,
+	reader: ReadHalf <u8> ,
 }
 
 
@@ -35,6 +35,10 @@ impl Endpoint
 {
 	/// Create a pair of endpoints, specifying the buffer size for each one. The buffer size corresponds
 	/// to the buffer the respective endpoint writes to. The other will read from this one.
+	///
+	/// # Panics
+	///
+	/// When a buffer size is zero.
 	//
 	pub fn pair( a_buf: usize, b_buf: usize ) -> (Endpoint, Endpoint)
 	{
@@ -88,22 +92,5 @@ impl AsyncWrite for Endpoint
 
 		log::trace!( "poll_close() => {:?}", poll );
 		poll
-	}
-}
-
-
-
-/// Makes sure that the reader of the other end is notified (woken up if pending) of the connection closure.
-//
-impl Drop for Endpoint
-{
-	fn drop( &mut self )
-	{
-		// Closing the ringbuffer is not an async operation. It always returns immediately,
-		// so we just ignore the return value of poll_close.
-		//
-		let     waker = noop_waker();
-		let mut cx    = Context::from_waker( &waker );
-		let     _     = Pin::new( self ).poll_close( &mut cx );
 	}
 }

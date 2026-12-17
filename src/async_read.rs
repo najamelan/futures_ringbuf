@@ -1,18 +1,18 @@
-use crate::{ import::*, RingBuffer };
+use crate::{ import::*, ReadHalf, RingBuffer };
 
 
 
-impl AsyncRead for RingBuffer<u8>
+impl AsyncRead for ReadHalf<u8>
 {
 	/// Will return Poll::Pending when the buffer is empty. Will be woken up by the AsyncWrite impl when new
-	/// data is written or the writer is closed.
+	/// data is written or the writer is closed or dropped.
 	///
 	/// When the buffer (for network simulation) is closed and empty, or if you pass in a 0 byte buffer,
 	/// this will return `Poll::Ready( Ok(0) )`.
 	///
 	/// This method is infallible.
 	//
-	fn poll_read( mut self: Pin<&mut Self>, cx: &mut Context<'_>, dst: &mut [u8] ) -> Poll< Result<usize, io::Error> >
+	fn poll_read( self: Pin<&mut Self>, cx: &mut Context<'_>, dst: &mut [u8] ) -> Poll< Result<usize, io::Error> >
 	{
 		if dst.is_empty()
 		{
@@ -20,32 +20,54 @@ impl AsyncRead for RingBuffer<u8>
 		}
 
 
-		let read = self.consumer.pop_slice(dst);
+		let this = self.get_mut();
+		let read = this.consumer.pop_partial_slice(dst).0.len();
+
 
 		if read != 0
 		{
 			// If a writer is waiting for place in the buffer, wake them.
 			//
-			if let Some( waker ) = self.write_waker.take() { waker.wake(); }
+			this.shared.write_waker.wake();
+			return Poll::Ready( Ok(read) );
+		}
+
+
+		// Store this waker so that the writer can wake us up after they wrote something or closed.
+		// Only then check closed and try again, so we can't miss a write or close that happens in between.
+		// The writer writes everything before closing, so once we see closed, all data is in the buffer.
+		//
+		this.shared.read_waker.register( cx.waker() );
+
+		let closed = this.shared.closed.load( Acquire );
+		let read   = this.consumer.pop_partial_slice(dst).0.len();
+
+		if read != 0
+		{
+			this.shared.write_waker.wake();
 
 			Poll::Ready( Ok(read) )
 		}
-
-		else if self.closed
+		// Signals end of stream.
+		//
+		else if closed
 		{
-			// Signals end of stream.
-			//
-			Ok(0).into()
+			Poll::Ready( Ok(0) )
 		}
 
-		else
-		{
-			// Store this waker so that the writer can wake us up after they wrote something.
-			//
-			self.read_waker.replace( cx.waker().clone() );
+		else { Poll::Pending }
+	}
+}
 
-			Poll::Pending
-		}
+
+
+impl AsyncRead for RingBuffer<u8>
+{
+	/// See the impl on [`ReadHalf`].
+	//
+	fn poll_read( self: Pin<&mut Self>, cx: &mut Context<'_>, dst: &mut [u8] ) -> Poll< Result<usize, io::Error> >
+	{
+		Pin::new( self.get_mut().reader_mut() ).poll_read( cx, dst )
 	}
 }
 
@@ -80,8 +102,8 @@ mod tests
 
 			// create a full buffer
 			//
-			ring.producer.push( b'a' ).expect( "write" );
-			ring.producer.push( b'b' ).expect( "write" );
+			ring.writer_mut().producer.push( b'a' ).expect( "write" );
+			ring.writer_mut().producer.push( b'b' ).expect( "write" );
 
 			// read 1
 			//
@@ -91,12 +113,9 @@ mod tests
 
 			assert!( !ring.is_empty() );
 			assert!( !ring.is_full()  );
-			assert_eq!( ring.len()      , 1 );
-			assert_eq!( ring.remaining(), 1 );
-			assert!( ring.read_waker.is_none()  );
-			assert!( ring.write_waker.is_none() );
-
-			assert_eq!( b'a', read_buf[0] );
+			assert_eq!( ring.len()      , 1           );
+			assert_eq!( ring.remaining(), 1           );
+			assert_eq!( b'a'            , read_buf[0] );
 
 			// read 2
 			//
@@ -104,12 +123,9 @@ mod tests
 
 			assert!(  ring.is_empty() );
 			assert!( !ring.is_full()  );
-			assert_eq!( ring.len()      , 0 );
-			assert_eq!( ring.remaining(), 2 );
-			assert!( ring.read_waker.is_none()  );
-			assert!( ring.write_waker.is_none() );
-
-			assert_eq!( b'b', read_buf[0] );
+			assert_eq!( ring.len()      , 0           );
+			assert_eq!( ring.remaining(), 2           );
+			assert_eq!( b'b'            , read_buf[0] );
 
 			// read 3
 			//
@@ -121,8 +137,6 @@ mod tests
 			assert!( !ring.is_full()                                                                 );
 			assert_eq!( ring.len()      , 0 );
 			assert_eq!( ring.remaining(), 2 );
-			assert!( ring.read_waker.is_some()  );
-			assert!( ring.write_waker.is_none() );
 
 			// Write one back, verify read_waker get's woken up and we can read again
 			//
@@ -134,9 +148,7 @@ mod tests
 			assert!( !ring.is_full()  );
 			assert_eq!( ring.len()      , 1 );
 			assert_eq!( ring.remaining(), 1 );
-			assert!( ring.read_waker.is_none() );
-
-			assert_eq!( count, 1 );
+			assert_eq!( count           , 1 );
 
 
 			assert_eq!

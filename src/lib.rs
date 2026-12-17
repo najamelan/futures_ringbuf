@@ -42,10 +42,9 @@ mod import
 {
 	pub(crate) use
 	{
-		futures::io :: { ReadHalf, WriteHalf                                   } ,
-		futures     :: { task::noop_waker, AsyncRead, AsyncReadExt, AsyncWrite } ,
-		ringbuf     :: { HeapRb as SyncRingBuffer                              } ,
-		std         :: { fmt, io, pin::Pin, task::{ Context, Poll, Waker }     } ,
+		futures :: { task::AtomicWaker, AsyncRead, AsyncWrite                                              } ,
+		std     :: { fmt, io, pin::Pin, sync::Arc                                                          } ,
+		std     :: { sync::atomic::{ AtomicBool, Ordering::{ Acquire, Release } }, task::{ Context, Poll } } ,
 	};
 
 
@@ -54,8 +53,8 @@ mod import
 	//
 	pub(crate) use
 	{
-		futures            :: { executor::block_on, AsyncWriteExt } ,
-		futures_test::task :: { new_count_waker                   } ,
-		pretty_assertions  :: { assert_eq                         } ,
+		futures            :: { executor::block_on, AsyncReadExt, AsyncWriteExt } ,
+		futures_test::task :: { new_count_waker                                 } ,
+		pretty_assertions  :: { assert_eq                                       } ,
 	};
 }

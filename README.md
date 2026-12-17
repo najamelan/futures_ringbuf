@@ -68,27 +68,31 @@ The `sketchy` feature will turn on the `Sketchy` type which allows randomly chan
 
 ## Security
 
-This crate uses `#![ forbid(unsafe_code) ]`, but it's dependencies use quite some unsafe. On first sight the unsafe usage in `ringbuf` looks sound, but I haven't scrutinized every detail of it and it's not documented.
-A lot of unsafe code is present in the futures library, which I haven't reviewed.
+This crate uses `#![ forbid(unsafe_code) ]`, but its dependencies use quite some unsafe. The ring buffer itself comes from
+[`rtrb`](https://docs.rs/rtrb), which is tested with Miri and ThreadSanitizer. A lot of unsafe code is present in the futures
+library, which I haven't reviewed.
 
 
 ## Usage
 
-The crate provides a `RingBuffer<T>` struct which implements `AsyncRead`/`AsyncWrite` from the futures library
-when `T` is u8. You can now call `split` provided by `AsyncRead` and treat them as both ends of a network connection.
+The crate provides a `RingBuffer<u8>` struct which implements `AsyncRead`/`AsyncWrite` from the futures library.
+Used as one object, you read back what you wrote. With `RingBuffer::split` you get a `ReadHalf` and a `WriteHalf`,
+which you can treat as both ends of a network connection, from different tasks or threads. They don't lock: the
+buffer is a lock-free single producer, single consumer ring buffer from [`rtrb`](https://docs.rs/rtrb).
 
 The reader will return `Poll::Pending` when the buffer is empty, and the writer when the buffer is full. They will
-wake each other up when new data/space is available.
+wake each other up when new data/space is available. Closing or dropping the `WriteHalf` ends the stream: the reader
+gets the remaining data and then `Ok(0)`.
 
-If you want to play with `std::io::Read`/`std::io::Write`, check out the `ringbuf` crate directly, as it's `Producer` and
+To put data in the buffer before using it, just write it: as long as it fits, writing returns right away.
+
+`Endpoint` combines two ring buffers into a duplex connection, to mock a network connection.
+
+If you want to play with `std::io::Read`/`std::io::Write`, check out the `rtrb` crate directly, as its `Producer` and
 `Consumer` types implement these traits, so I didn't include them here.
 
 I haven't yet included `Stream<T>`, `Sink<T>`, because on `u8` that doesn't make much sense, but if there is demand,
 it can definitely be added.
-
-The requirements on `T` are `T: Sized + Copy`.
-
-If you want to seed the buffer before using it with futures_ringbuf, you can use the `Producer` and `Consumer` types of ringbuf. `futures_ringbuf::RingBuffer` implements `From< (Producer<T>, Consumer<T>) >`.
 
 
 ### WASM

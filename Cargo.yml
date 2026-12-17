@@ -63,12 +63,12 @@ dependencies:
 
   # Public dependencies, bump major if changing any version number here.
   #
-  ringbuf: ^0.3
   futures: ^0.3
-  log    : ^0.4
 
   # private deps
   #
+  rtrb       : ^0.4
+  log        : ^0.4
   rand       : { version: ^0.10, optional: true }
   rand_chacha: { version: ^0.10, optional: true }
 

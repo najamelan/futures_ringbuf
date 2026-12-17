@@ -1,50 +1,68 @@
 use crate::import::*;
 
 
-type Producer<T> = ringbuf::HeapProducer<T>;
-type Consumer<T> = ringbuf::HeapConsumer<T>;
-
-
 /// A RingBuffer that implements `AsyncRead` and `AsyncWrite` from the futures library.
 ///
-/// This object is rather special in that it's read and writes are connected to a single
-/// ringbuffer. It's good for low level unit tests for (eg. framing a connection with a
-/// codec) and verifying that a codec writes the correct data, but it does not mock a full
-/// network connection. Subtle things can go wrong, like when using `AsyncRead::split` and
-/// dropping the `WriteHalf`, the `ReadHalf` cannot detect that and the task won't be woken up.
+/// Used as one object, its reads and writes are connected to a single ring buffer. It's good for
+/// low level unit tests (eg. framing a connection with a codec) and verifying that a codec writes
+/// the correct data.
+///
+/// With [`split`](RingBuffer::split) you get a [`WriteHalf`] and a [`ReadHalf`], which you can use
+/// from different tasks or threads. They don't lock: the buffer is a lock-free single producer,
+/// single consumer ring buffer. Dropping the `WriteHalf` closes the buffer, so the `ReadHalf` will
+/// return the remaining data and then end.
 ///
 /// If you want to mock a network connection, use [Endpoint](crate::Endpoint).
 //
-#[ allow( dead_code ) ]
+pub struct RingBuffer<T> { reader: ReadHalf<T>, writer: WriteHalf<T> }
+/// The reading end of a [`RingBuffer`]. Implements `AsyncRead` for `u8`.
 //
-pub struct RingBuffer<T: Sized + Copy>
+pub struct ReadHalf<T> { pub(crate) consumer: rtrb::Consumer<T>, pub(crate) shared: Arc<Shared> }
+/// The writing end of a [`RingBuffer`]. Implements `AsyncWrite` for `u8`. Dropping it closes the
+/// buffer, just like `AsyncWriteExt::close`.
+//
+pub struct WriteHalf<T> { pub(crate) producer: rtrb::Producer<T>, pub(crate) shared: Arc<Shared> }
+
+
+// What the two halves share besides the buffer itself.
+//
+#[ derive( Default ) ]
+//
+pub(crate) struct Shared
 {
-	pub(crate) producer   : Producer< T     > ,
-	pub(crate) consumer   : Consumer< T     > ,
-	pub(crate) read_waker : Option  < Waker > ,
-	pub(crate) write_waker: Option  < Waker > ,
-	pub(crate) closed     : bool              ,
+	pub(crate) read_waker : AtomicWaker ,
+	pub(crate) write_waker: AtomicWaker ,
+	pub(crate) closed     : AtomicBool  ,
 }
 
 
 
-impl<T: Sized + Copy> RingBuffer<T>
+impl<T> RingBuffer<T>
 {
 	/// Create a new RingBuffer<T> with a defined capacity. Note that `capacity != length`, similar
 	/// to Vec.
+	///
+	/// # Panics
+	///
+	/// When `capacity` is zero: nothing could ever be written or read, so every read and write
+	/// would hang.
 	//
-	pub fn new( size: usize ) -> Self
+	pub fn new( capacity: usize ) -> Self
 	{
-		let (producer, consumer) = SyncRingBuffer::new( size ).split();
+		assert!( capacity > 0, "futures_ringbuf: the capacity of a RingBuffer can't be zero" );
 
-		Self
-		{
-			producer           ,
-			consumer           ,
-			read_waker : None  ,
-			write_waker: None  ,
-			closed     : false ,
-		}
+		let (writer, reader) = Self::halves( capacity );
+
+		Self { reader, writer }
+	}
+
+
+	/// Split the buffer in its reading and writing end, which can be used from different tasks or
+	/// threads without locking.
+	//
+	pub fn split( self ) -> (ReadHalf<T>, WriteHalf<T>)
+	{
+		(self.reader, self.writer)
 	}
 
 
@@ -52,7 +70,7 @@ impl<T: Sized + Copy> RingBuffer<T>
 	//
 	pub fn capacity( &self ) -> usize
 	{
-		self.producer.capacity()
+		self.writer.capacity()
 	}
 
 
@@ -60,7 +78,92 @@ impl<T: Sized + Copy> RingBuffer<T>
 	//
 	pub fn is_empty( &self ) -> bool
 	{
-		self.producer.is_empty()
+		self.reader.is_empty()
+	}
+
+
+	/// Whether the buffer is completely full.
+	//
+	pub fn is_full( &self ) -> bool
+	{
+		self.writer.is_full()
+	}
+
+
+	/// The length of the data in the buffer.
+	//
+	pub fn len( &self ) -> usize
+	{
+		self.reader.len()
+	}
+
+
+	/// How much free space there is left in the container. On empty, `remaining == capacity`
+	//
+	pub fn remaining( &self ) -> usize
+	{
+		self.writer.remaining()
+	}
+
+
+	pub(crate) fn reader_mut( &mut self ) -> &mut ReadHalf<T>
+	{
+		&mut self.reader
+	}
+
+
+	pub(crate) fn writer_mut( &mut self ) -> &mut WriteHalf<T>
+	{
+		&mut self.writer
+	}
+
+
+	fn halves( capacity: usize ) -> (WriteHalf<T>, ReadHalf<T>)
+	{
+		let (producer, consumer) = rtrb::RingBuffer::new( capacity );
+		let shared               = Arc::new( Shared::default() );
+
+		( WriteHalf { producer, shared: shared.clone() }, ReadHalf { consumer, shared } )
+	}
+}
+
+
+
+impl<T> ReadHalf<T>
+{
+	/// The total capacity of the buffer
+	//
+	pub fn capacity( &self ) -> usize
+	{
+		self.consumer.buffer().capacity()
+	}
+
+
+	/// Whether there is no data at all in the buffer.
+	//
+	pub fn is_empty( &self ) -> bool
+	{
+		self.consumer.is_empty()
+	}
+
+
+	/// The length of the data in the buffer.
+	//
+	pub fn len( &self ) -> usize
+	{
+		self.consumer.slots()
+	}
+}
+
+
+
+impl<T> WriteHalf<T>
+{
+	/// The total capacity of the buffer
+	//
+	pub fn capacity( &self ) -> usize
+	{
+		self.producer.buffer().capacity()
 	}
 
 
@@ -72,71 +175,73 @@ impl<T: Sized + Copy> RingBuffer<T>
 	}
 
 
-	/// The length of the data in the buffer.
-	//
-	pub fn len( &self ) -> usize
-	{
-		self.producer.len()
-	}
-
-
 	/// How much free space there is left in the container. On empty, `remaining == capacity`
 	//
 	pub fn remaining( &self ) -> usize
 	{
-		self.producer.free_len()
+		self.producer.slots()
 	}
-}
 
 
-
-/// The compiler cannot verify that the producer/consumer are from the same `RingBuffer` object.
-/// Obviously if you abuse this things won't work as expected.
-///
-/// I added this so you can seed a buffer before passing it to futures_ringbuf.
-//
-impl<T: Sized + Copy> From<(Producer<T>, Consumer<T>)> for RingBuffer<T>
-{
-	fn from( buffer: (Producer<T>, Consumer<T>) ) -> Self
+	// Close the buffer and wake up the reader, so it can return the remaining data and then end.
+	//
+	pub(crate) fn close_buffer( &self )
 	{
-		let (producer, consumer) = (buffer.0, buffer.1);
-
-		Self
-		{
-			producer           ,
-			consumer           ,
-			read_waker : None  ,
-			write_waker: None  ,
-			closed     : false ,
-		}
+		self.shared.closed.store( true, Release );
+		self.shared.read_waker.wake();
 	}
 }
 
 
 
-impl<T: Sized + Copy> From< SyncRingBuffer<T> > for RingBuffer<T>
+impl<T> Drop for WriteHalf<T>
 {
-	fn from( buffer: SyncRingBuffer<T> ) -> Self
+	fn drop( &mut self )
 	{
-		let (producer, consumer) = buffer.split();
-
-		Self
-		{
-			producer           ,
-			consumer           ,
-			read_waker : None  ,
-			write_waker: None  ,
-			closed     : false ,
-		}
+		self.close_buffer();
 	}
 }
 
 
-
-impl<T: Sized + Copy> fmt::Debug for RingBuffer<T>
+impl<T> fmt::Debug for RingBuffer<T>
 {
 	fn fmt( &self, f: &mut fmt::Formatter<'_> ) -> fmt::Result
 	{
 		write!( f, "RingBuffer with capacity: {}", self.capacity() )
+	}
+}
+
+
+impl<T> fmt::Debug for ReadHalf<T>
+{
+	fn fmt( &self, f: &mut fmt::Formatter<'_> ) -> fmt::Result
+	{
+		write!( f, "ReadHalf of RingBuffer with capacity: {}", self.capacity() )
+	}
+}
+
+
+impl<T> fmt::Debug for WriteHalf<T>
+{
+	fn fmt( &self, f: &mut fmt::Formatter<'_> ) -> fmt::Result
+	{
+		write!( f, "WriteHalf of RingBuffer with capacity: {}", self.capacity() )
+	}
+}
+
+
+#[ cfg( test ) ]
+//
+mod tests
+{
+	use super::*;
+
+
+	#[ test ]
+	#[ should_panic( expected = "can't be zero" ) ]
+	//
+	fn zero_capacity()
+	{
+		let _ = RingBuffer::<u8>::new(0);
 	}
 }
