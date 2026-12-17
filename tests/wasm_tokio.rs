@@ -1,5 +1,4 @@
-#![ cfg( target_arch="wasm32" ) ]
-
+#![ cfg( target_arch = "wasm32" ) ]
 
 // Verify basic functionality on wasm
 //
@@ -9,25 +8,23 @@
 //
 use
 {
-	wasm_bindgen_test    :: { *                                                                    } ,
-	wasm_bindgen_futures :: { spawn_local                                                          } ,
-	futures_ringbuf      :: { *                                                                    } ,
-	futures              :: { SinkExt, StreamExt, future::ready                                    } ,
-	tokio_util           :: { codec::{ Framed, LinesCodec }, compat::{ FuturesAsyncReadCompatExt } } ,
-
+	futures              :: { future::ready, SinkExt, StreamExt                                } ,
+	futures_ringbuf      :: { *                                                                } ,
+	tokio_util           :: { codec::{ Framed, LinesCodec }, compat::FuturesAsyncReadCompatExt } ,
+	wasm_bindgen_futures :: { spawn_local                                                      } ,
+	wasm_bindgen_test    :: { *                                                                } ,
 };
 
-wasm_bindgen_test_configure!(run_in_browser);
+
+wasm_bindgen_test_configure!( run_in_browser );
 
 
-
-#[wasm_bindgen_test]
+#[ wasm_bindgen_test ]
 //
 fn basic_example_tokio()
 {
-	let mock = RingBuffer::new( 13 ).compat();
+	let mock                 = RingBuffer::new(13).compat();
 	let (mut writer, reader) = Framed::new( mock, LinesCodec::new() ).split();
-
 
 	let send_task = async move
 	{
@@ -44,8 +41,7 @@ fn basic_example_tokio()
 		assert_eq!( count, 2 );
 	};
 
+
 	spawn_local( send_task    );
 	spawn_local( receive_task );
 }
-
-

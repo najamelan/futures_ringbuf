@@ -1,7 +1,9 @@
 use crate::import::*;
 
+
 type Producer<T> = ringbuf::HeapProducer<T>;
 type Consumer<T> = ringbuf::HeapConsumer<T>;
+
 
 /// A RingBuffer that implements `AsyncRead` and `AsyncWrite` from the futures library.
 ///
@@ -13,16 +15,17 @@ type Consumer<T> = ringbuf::HeapConsumer<T>;
 ///
 /// If you want to mock a network connection, use [Endpoint](crate::Endpoint).
 //
-#[ allow( dead_code )]
+#[ allow( dead_code ) ]
 //
 pub struct RingBuffer<T: Sized + Copy>
 {
-	pub(crate) producer   : Producer<T>   ,
-	pub(crate) consumer   : Consumer<T>   ,
-	pub(crate) read_waker : Option<Waker> ,
-	pub(crate) write_waker: Option<Waker> ,
-	pub(crate) closed     : bool          ,
+	pub(crate) producer   : Producer< T     > ,
+	pub(crate) consumer   : Consumer< T     > ,
+	pub(crate) read_waker : Option  < Waker > ,
+	pub(crate) write_waker: Option  < Waker > ,
+	pub(crate) closed     : bool              ,
 }
+
 
 
 impl<T: Sized + Copy> RingBuffer<T>
@@ -36,11 +39,11 @@ impl<T: Sized + Copy> RingBuffer<T>
 
 		Self
 		{
-			producer            ,
-			consumer            ,
-			read_waker  : None  ,
-			write_waker : None  ,
-			closed      : false ,
+			producer           ,
+			consumer           ,
+			read_waker : None  ,
+			write_waker: None  ,
+			closed     : false ,
 		}
 	}
 
@@ -63,7 +66,7 @@ impl<T: Sized + Copy> RingBuffer<T>
 
 	/// Whether the buffer is completely full.
 	//
-	pub fn is_full(&self) -> bool
+	pub fn is_full( &self ) -> bool
 	{
 		self.producer.is_full()
 	}
@@ -71,7 +74,7 @@ impl<T: Sized + Copy> RingBuffer<T>
 
 	/// The length of the data in the buffer.
 	//
-	pub fn len(&self) -> usize
+	pub fn len( &self ) -> usize
 	{
 		self.producer.len()
 	}
@@ -79,11 +82,12 @@ impl<T: Sized + Copy> RingBuffer<T>
 
 	/// How much free space there is left in the container. On empty, `remaining == capacity`
 	//
-	pub fn remaining(&self) -> usize
+	pub fn remaining( &self ) -> usize
 	{
 		self.producer.free_len()
 	}
 }
+
 
 
 /// The compiler cannot verify that the producer/consumer are from the same `RingBuffer` object.
@@ -91,7 +95,7 @@ impl<T: Sized + Copy> RingBuffer<T>
 ///
 /// I added this so you can seed a buffer before passing it to futures_ringbuf.
 //
-impl<T: Sized + Copy> From< (Producer<T>, Consumer<T>) > for RingBuffer<T>
+impl<T: Sized + Copy> From<(Producer<T>, Consumer<T>)> for RingBuffer<T>
 {
 	fn from( buffer: (Producer<T>, Consumer<T>) ) -> Self
 	{
@@ -99,14 +103,15 @@ impl<T: Sized + Copy> From< (Producer<T>, Consumer<T>) > for RingBuffer<T>
 
 		Self
 		{
-			producer            ,
-			consumer            ,
-			read_waker  : None  ,
-			write_waker : None  ,
-			closed      : false ,
+			producer           ,
+			consumer           ,
+			read_waker : None  ,
+			write_waker: None  ,
+			closed     : false ,
 		}
 	}
 }
+
 
 
 impl<T: Sized + Copy> From< SyncRingBuffer<T> > for RingBuffer<T>
@@ -117,19 +122,20 @@ impl<T: Sized + Copy> From< SyncRingBuffer<T> > for RingBuffer<T>
 
 		Self
 		{
-			producer            ,
-			consumer            ,
-			read_waker  : None  ,
-			write_waker : None  ,
-			closed      : false ,
+			producer           ,
+			consumer           ,
+			read_waker : None  ,
+			write_waker: None  ,
+			closed     : false ,
 		}
 	}
 }
 
 
+
 impl<T: Sized + Copy> fmt::Debug for RingBuffer<T>
 {
-	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result
+	fn fmt( &self, f: &mut fmt::Formatter<'_> ) -> fmt::Result
 	{
 		write!( f, "RingBuffer with capacity: {}", self.capacity() )
 	}

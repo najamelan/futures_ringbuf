@@ -3,13 +3,14 @@
 //!
 use
 {
-	futures_ringbuf :: { *                                     } ,
-	tokio::io       :: { AsyncWriteExt, AsyncReadExt           } ,
-	tokio_util      :: { compat::{ FuturesAsyncReadCompatExt } } ,
+	futures_ringbuf    :: { *                           } ,
+	tokio::io          :: { AsyncReadExt, AsyncWriteExt } ,
+	tokio_util::compat :: { FuturesAsyncReadCompatExt   } ,
 };
 
 
-#[async_std::main]
+
+#[ async_std::main ]
 //
 async fn main()
 {
@@ -19,18 +20,17 @@ async fn main()
 	//
 	let (server, client) = Endpoint::pair( 10, 10 );
 
-
 	// This does all the magic.
 	//
 	let mut server = server.compat();
 	let mut client = client.compat();
-
-	let     data = vec![ 1,2,3 ];
-	let mut read = [0u8;3];
+	let     data   = vec![1, 2, 3];
+	let mut read   = [0u8; 3];
 
 	server.write_all( &data ).await.expect( "write" );
 
 	let n = client.read( &mut read ).await.expect( "read" );
+
 	assert_eq!( n   , 3                 );
-	assert_eq!( read, vec![ 1,2,3 ][..] );
+	assert_eq!( read, vec![1, 2, 3][..] );
 }

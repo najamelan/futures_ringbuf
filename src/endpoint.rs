@@ -1,5 +1,6 @@
 use crate::{ import::*, RingBuffer };
 
+
 /// Represents a network endpoint. This is for duplex connection mocking. Each direction has a separate
 /// ringbuffer and one buffer's readhalf is connected to the other buffer's writehalf in order to simulate
 /// a duplex connection.
@@ -24,9 +25,10 @@ use crate::{ import::*, RingBuffer };
 //
 pub struct Endpoint
 {
-	writer: WriteHalf< RingBuffer<u8> >,
-	reader: ReadHalf < RingBuffer<u8> >,
+	writer: WriteHalf< RingBuffer<u8> > ,
+	reader: ReadHalf < RingBuffer<u8> > ,
 }
+
 
 
 impl Endpoint
@@ -36,16 +38,12 @@ impl Endpoint
 	//
 	pub fn pair( a_buf: usize, b_buf: usize ) -> (Endpoint, Endpoint)
 	{
-		let ab_buf = RingBuffer::<u8>::new( a_buf );
-		let ba_buf = RingBuffer::<u8>::new( b_buf );
-
+		let ab_buf                 = RingBuffer::<u8>::new( a_buf );
+		let ba_buf                 = RingBuffer::<u8>::new( b_buf );
 		let (ab_reader, ab_writer) = ab_buf.split();
 		let (ba_reader, ba_writer) = ba_buf.split();
 
-		(
-			Endpoint{ writer: ab_writer, reader: ba_reader },
-			Endpoint{ writer: ba_writer, reader: ab_reader },
-		)
+		( Endpoint { writer: ab_writer, reader: ba_reader }, Endpoint { writer: ba_writer, reader: ab_reader } )
 	}
 }
 
@@ -55,10 +53,9 @@ impl AsyncRead for Endpoint
 {
 	fn poll_read( mut self: Pin<&mut Self>, cx: &mut Context<'_>, buf: &mut [u8] ) -> Poll< io::Result<usize> >
 	{
-		let poll = Pin::new(&mut self.reader).poll_read(cx, buf);
+		let poll = Pin::new( &mut self.reader ).poll_read( cx, buf );
 
-		log::trace!("poll_read() => {:?}", poll);
-
+		log::trace!( "poll_read() => {:?}", poll );
 		poll
 	}
 }
@@ -69,32 +66,31 @@ impl AsyncWrite for Endpoint
 {
 	fn poll_write( mut self: Pin<&mut Self>, cx: &mut Context<'_>, buf: &[u8] ) -> Poll< io::Result<usize> >
 	{
-		let poll = Pin::new(&mut self.writer).poll_write(cx, buf);
+		let poll = Pin::new( &mut self.writer ).poll_write( cx, buf );
 
-		log::trace!("poll_write() => {:?}", poll);
-
+		log::trace!( "poll_write() => {:?}", poll );
 		poll
 	}
 
-	fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll< io::Result<()> >
+
+	fn poll_flush( mut self: Pin<&mut Self>, cx: &mut Context<'_> ) -> Poll< io::Result<()> >
 	{
-		let poll = Pin::new(&mut self.writer).poll_flush(cx);
+		let poll = Pin::new( &mut self.writer ).poll_flush(cx);
 
-		log::trace!("poll_flush() => {:?}", poll);
-
+		log::trace!( "poll_flush() => {:?}", poll );
 		poll
-
 	}
+
 
 	fn poll_close( mut self: Pin<&mut Self>, cx: &mut Context<'_> ) -> Poll< io::Result<()> >
 	{
-		let poll = Pin::new(&mut self.writer).poll_close(cx);
+		let poll = Pin::new( &mut self.writer ).poll_close(cx);
 
-		log::trace!("poll_close() => {:?}", poll);
-
+		log::trace!( "poll_close() => {:?}", poll );
 		poll
 	}
 }
+
 
 
 /// Makes sure that the reader of the other end is notified (woken up if pending) of the connection closure.
@@ -106,9 +102,8 @@ impl Drop for Endpoint
 		// Closing the ringbuffer is not an async operation. It always returns immediately,
 		// so we just ignore the return value of poll_close.
 		//
-		let waker  = noop_waker();
-		let mut cx = Context::from_waker( &waker );
-
-		let _ = Pin::new( self ).poll_close( &mut cx);
+		let     waker = noop_waker();
+		let mut cx    = Context::from_waker( &waker );
+		let     _     = Pin::new( self ).poll_close( &mut cx );
 	}
 }

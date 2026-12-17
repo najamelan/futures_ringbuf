@@ -1,6 +1,7 @@
 use crate::{ import::*, RingBuffer };
 
 
+
 impl AsyncRead for RingBuffer<u8>
 {
 	/// Will return Poll::Pending when the buffer is empty. Will be woken up by the AsyncWrite impl when new
@@ -19,16 +20,13 @@ impl AsyncRead for RingBuffer<u8>
 		}
 
 
-		let read = self.consumer.pop_slice( dst );
+		let read = self.consumer.pop_slice(dst);
 
-		if  read != 0
+		if read != 0
 		{
 			// If a writer is waiting for place in the buffer, wake them.
 			//
-			if let Some(waker) = self.write_waker.take()
-			{
-				waker.wake();
-			}
+			if let Some( waker ) = self.write_waker.take() { waker.wake(); }
 
 			Poll::Ready( Ok(read) )
 		}
@@ -53,8 +51,7 @@ impl AsyncRead for RingBuffer<u8>
 
 
 
-
-#[cfg(test)]
+#[ cfg( test ) ]
 //
 mod tests
 {
@@ -71,114 +68,135 @@ mod tests
 	//
 	use crate::{ import::{ *, assert_eq }, RingBuffer };
 
-	#[test]
+
+
+	#[ test ]
 	//
-	fn async_read() { block_on( async
+	fn async_read()
 	{
-		let mut ring = RingBuffer::<u8>::new(2);
+		block_on( async
+		{
+			let mut ring = RingBuffer::<u8>::new(2);
 
-		// create a full buffer
-		//
-		ring.producer.push( b'a' ).expect( "write" );
-		ring.producer.push( b'b' ).expect( "write" );
+			// create a full buffer
+			//
+			ring.producer.push( b'a' ).expect( "write" );
+			ring.producer.push( b'b' ).expect( "write" );
 
+			// read 1
+			//
+			let mut read_buf = [0u8; 1];
 
-		// read 1
-		//
-		let mut read_buf = [0u8;1];
+			AsyncReadExt::read( &mut ring, &mut read_buf ).await.unwrap();
 
-		AsyncReadExt::read( &mut ring, &mut read_buf ).await.unwrap();
+			assert!( !ring.is_empty() );
+			assert!( !ring.is_full()  );
+			assert_eq!( ring.len()      , 1 );
+			assert_eq!( ring.remaining(), 1 );
+			assert!( ring.read_waker.is_none()  );
+			assert!( ring.write_waker.is_none() );
 
-		assert!( !ring.is_empty() );
-		assert!( !ring.is_full()  );
+			assert_eq!( b'a', read_buf[0] );
 
-		assert_eq!( ring.len()      , 1 );
-		assert_eq!( ring.remaining(), 1 );
+			// read 2
+			//
+			AsyncReadExt::read( &mut ring, &mut read_buf ).await.unwrap();
 
-		assert!( ring.read_waker .is_none() );
-		assert!( ring.write_waker.is_none() );
+			assert!(  ring.is_empty() );
+			assert!( !ring.is_full()  );
+			assert_eq!( ring.len()      , 0 );
+			assert_eq!( ring.remaining(), 2 );
+			assert!( ring.read_waker.is_none()  );
+			assert!( ring.write_waker.is_none() );
 
-		assert_eq!( b'a', read_buf[0] );
+			assert_eq!( b'b', read_buf[0] );
 
+			// read 3
+			//
+			let     (waker, count) = new_count_waker();
+			let mut cx             = Context::from_waker( &waker );
 
-		// read 2
-		//
-		AsyncReadExt::read( &mut ring, &mut read_buf ).await.unwrap();
+			assert!(  AsyncRead::poll_read(Pin::new(&mut ring), &mut cx, &mut read_buf).is_pending() );
+			assert!(  ring.is_empty()                                                                );
+			assert!( !ring.is_full()                                                                 );
+			assert_eq!( ring.len()      , 0 );
+			assert_eq!( ring.remaining(), 2 );
+			assert!( ring.read_waker.is_some()  );
+			assert!( ring.write_waker.is_none() );
 
-		assert!(  ring.is_empty() );
-		assert!( !ring.is_full()  );
+			// Write one back, verify read_waker get's woken up and we can read again
+			//
+			let arr = [b'c'];
 
-		assert_eq!( ring.len()      , 0 );
-		assert_eq!( ring.remaining(), 2 );
+			AsyncWriteExt::write( &mut ring, &arr ).await.expect( "write" );
 
-		assert!( ring.read_waker .is_none() );
-		assert!( ring.write_waker.is_none() );
+			assert!( !ring.is_empty() );
+			assert!( !ring.is_full()  );
+			assert_eq!( ring.len()      , 1 );
+			assert_eq!( ring.remaining(), 1 );
+			assert!( ring.read_waker.is_none() );
 
-		assert_eq!( b'b', read_buf[0] );
-
-
-		// read 3
-		//
-		let (waker, count) = new_count_waker();
-		let mut cx = Context::from_waker( &waker );
-
-		assert!( AsyncRead::poll_read( Pin::new( &mut ring ), &mut cx, &mut read_buf ).is_pending() );
-
-		assert!(  ring.is_empty() );
-		assert!( !ring.is_full()  );
-
-		assert_eq!( ring.len()      , 0 );
-		assert_eq!( ring.remaining(), 2 );
-
-		assert!( ring.read_waker .is_some() );
-		assert!( ring.write_waker.is_none() );
-
-		// Write one back, verify read_waker get's woken up and we can read again
-		//
-		let arr = [ b'c' ];
-
-		AsyncWriteExt::write( &mut ring, &arr ).await.expect( "write" );
-
-		assert!( !ring.is_empty() );
-		assert!( !ring.is_full()  );
-
-		assert_eq!( ring.len()      , 1 );
-		assert_eq!( ring.remaining(), 1 );
-
-		assert!( ring.read_waker.is_none() );
-		assert_eq!( count, 1 );
-
-		assert_eq!( 1, AsyncReadExt::read( &mut ring, &mut read_buf ).await.unwrap() );
-
-		assert_eq!( b'c', read_buf[0] );
-
-		assert!(  ring.is_empty() );
-		assert!( !ring.is_full()  );
-
-		assert_eq!( ring.len()      , 0 );
-		assert_eq!( ring.remaining(), 2 );
-	})}
+			assert_eq!( count, 1 );
 
 
-	#[test]
+			assert_eq!
+			(
+				1,
+
+				AsyncReadExt::read(&mut ring, &mut read_buf)
+					.await
+					.unwrap(),
+			);
+
+
+			assert_eq!( b'c', read_buf[0] );
+
+			assert!(  ring.is_empty() );
+			assert!( !ring.is_full()  );
+			assert_eq!( ring.len()      , 0 );
+			assert_eq!( ring.remaining(), 2 );
+		})
+	}
+
+
+
+	#[ test ]
 	//
-	fn closed_read() { block_on( async
+	fn closed_read()
 	{
-		let mut ring     = RingBuffer::<u8>::new(2) ;
-		let mut read_buf = [0u8;1]                  ;
-		let     arr      = [ b'a' ]                 ;
+		block_on( async
+		{
+			let mut ring     = RingBuffer::<u8>::new(2) ;
+			let mut read_buf = [ 0u8; 1 ]               ;
+			let     arr      = [ b'a'   ]               ;
 
-		AsyncWriteExt::write( &mut ring, &arr ).await.expect( "write" );
-		ring.close().await.unwrap();
+			AsyncWriteExt::write( &mut ring, &arr ).await.expect( "write" );
+			ring.close().await.unwrap();
+			AsyncReadExt::read( &mut ring, &mut read_buf ).await.unwrap();
 
-		AsyncReadExt::read( &mut ring, &mut read_buf ).await.unwrap();
+			assert_eq!( b'a', read_buf[0] );
 
-		assert_eq!( b'a', read_buf[0] );
-		assert_eq!( AsyncReadExt::read( &mut ring, &mut read_buf ).await.unwrap(), 0 );
 
-		// try read again, just in case
-		//
-		assert_eq!( AsyncReadExt::read( &mut ring, &mut read_buf ).await.unwrap(), 0 );
+			assert_eq!
+			(
+				AsyncReadExt::read(&mut ring, &mut read_buf)
+					.await
+					.unwrap(),
 
-	})}
+				0,
+			);
+
+
+			// try read again, just in case
+			//
+			assert_eq!
+			(
+				AsyncReadExt::read(&mut ring, &mut read_buf)
+					.await
+					.unwrap(),
+
+				0,
+			);
+		})
+	}
 }

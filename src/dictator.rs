@@ -1,9 +1,9 @@
 use
 {
-	rand        :: { Rng, RngCore, thread_rng, SeedableRng, distributions::uniform::SampleUniform } ,
-	rand_chacha :: { ChaCha8Rng                                                                   } ,
-	std         :: { ops::Range, fmt                                                              } ,
 	log         :: { *                                                                            } ,
+	rand        :: { distributions::uniform::SampleUniform, thread_rng, Rng, RngCore, SeedableRng } ,
+	rand_chacha :: { ChaCha8Rng                                                                   } ,
+	std         :: { fmt, ops::Range                                                              } ,
 };
 
 
@@ -14,9 +14,10 @@ use
 //
 pub struct Dictator
 {
-	seed: u64,
-	rng : ChaCha8Rng,
+	seed: u64        ,
+	rng : ChaCha8Rng ,
 }
+
 
 
 impl Dictator
@@ -27,13 +28,9 @@ impl Dictator
 	pub fn new( seed: u64 ) -> Self
 	{
 		trace!( "Creating new dictator with seed {}", seed );
-
-		Self
-		{
-			seed,
-			rng: ChaCha8Rng::seed_from_u64( seed ),
-		}
+		Self { seed, rng: ChaCha8Rng::seed_from_u64( seed ) }
 	}
+
 
 	/// Ask the dictator permission to do something.
 	//
@@ -42,9 +39,9 @@ impl Dictator
 		let answer = self.rng.gen_bool( prob );
 
 		trace!( "dictator please {}, answer: {}", question, answer );
-
 		answer
 	}
+
 
 	/// Ask the dictator to pick from a range of values.
 	//
@@ -53,14 +50,13 @@ impl Dictator
 		let pick = self.rng.gen_range( range.clone() );
 
 		trace!( "dictator pick {} from {:?}, answer: {:?}", what, range, pick );
-
 		pick
 	}
 
 
 	/// Return the seed used when creating this Dictator.
 	//
-	pub fn seed(&self) -> u64
+	pub fn seed( &self ) -> u64
 	{
 		self.seed
 	}
@@ -75,38 +71,38 @@ impl Dictator
 }
 
 
-#[ cfg(test) ]
+
+#[ cfg( test ) ]
 //
 mod tests
 {
 	use super::*;
 
-	#[test]
+
+
+	#[ test ]
 	//
 	fn predictable()
 	{
-		let seed = 265468510;
-		let mut bd = Dictator::new( seed );
+		let     seed = 265468510;
+		let mut bd   = Dictator::new( seed );
 
-		assert!( !bd.please( "one"  , 0.4 ) );
-		assert!( !bd.please( "two"  , 0.6 ) );
-		assert!( !bd.please( "three", 0.5 ) );
-		assert!( !bd.please( "four" , 0.3 ) );
-		assert!(  bd.please( "five" , 0.9 ) );
-		assert!( !bd.please( "six"  , 0.2 ) );
-		assert!( !bd.please( "seven", 0.5 ) );
-		assert!(  bd.please( "eight", 0.4 ) );
-
-		assert_eq!( 1 , bd.pick( "nine"  , 0..100 ) );
-		assert_eq!( 94, bd.pick( "ten"   , 0..100 ) );
-		assert_eq!( 46, bd.pick( "eleven", 0..100 ) );
-
-		assert!(  bd.please( "twelve"  , 0.6 ) );
-		assert!(  bd.please( "thirteen", 0.5 ) );
-		assert!(  bd.please( "fourteen", 0.5 ) );
-		assert!(  bd.please( "fifteen" , 0.5 ) );
-		assert!( !bd.please( "sixteen" , 0.5 ) );
-
+		assert!( !bd.please("one"  , 0.4) );
+		assert!( !bd.please("two"  , 0.6) );
+		assert!( !bd.please("three", 0.5) );
+		assert!( !bd.please("four" , 0.3) );
+		assert!(  bd.please("five" , 0.9) );
+		assert!( !bd.please("six"  , 0.2) );
+		assert!( !bd.please("seven", 0.5) );
+		assert!(  bd.please("eight", 0.4) );
+		assert_eq!( 1 , bd.pick("nine"  , 0..100) );
+		assert_eq!( 94, bd.pick("ten"   , 0..100) );
+		assert_eq!( 46, bd.pick("eleven", 0..100) );
+		assert!(  bd.please("twelve"  , 0.6) );
+		assert!(  bd.please("thirteen", 0.5) );
+		assert!(  bd.please("fourteen", 0.5) );
+		assert!(  bd.please("fifteen" , 0.5) );
+		assert!( !bd.please("sixteen" , 0.5) );
 		assert_eq!( seed, bd.seed() );
 	}
 }

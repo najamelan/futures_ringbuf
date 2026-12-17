@@ -1,5 +1,6 @@
 use crate::{ import::*, Dictator };
 
+
 /// A wrapper for any type that implements `AsyncRead`/`AsyncWrite`, that will randomly return pending and
 /// reschedule or only process partial buffers. This helps with testing consumers of these interfaces
 /// on in memory objects like a mock network connection created with [Endpoint](crate::Endpoint) which
@@ -55,18 +56,13 @@ impl<T> Sketchy<T>
 	//
 	pub fn new( inner: T, seed: u64 ) -> Self
 	{
-		Self
-		{
-			inner,
-			bd: Dictator::new( seed )
-		}
+		Self { inner, bd: Dictator::new( seed ) }
 	}
 }
 
 
-impl<T> AsyncRead for Sketchy<T>
 
-	where T: AsyncRead + Unpin
+impl<T> AsyncRead for Sketchy<T> where T: AsyncRead + Unpin
 {
 	/// About one third of the time, this will return pending and reschedule the waker, one third will
 	/// only pass a partial buffer to the wrapped type and one third will just forward the call unmodified.
@@ -79,17 +75,19 @@ impl<T> AsyncRead for Sketchy<T>
 			return Poll::Pending;
 		}
 
+
 		// Buffer 0 is an error from the caller and buffer 1 means we are not allowed to make it 0,
 		// so no point in running this part.
 		//
-		if buf.len() > 1 && self.bd.please( "AsyncRead::poll_read - return Partial?", 0.5 )
+		if    buf.len() > 1
+		   && self.bd.please( "AsyncRead::poll_read - return Partial?", 0.5 )
 		{
 			// It's important we don't allow zero here, since that usually means that the stream has ended.
 			//
 			let size = self.bd.pick( "AsyncRead::poll_read - buffer size", 1..buf.len() );
-
-			return Pin::new( &mut self.inner ).poll_read( cx, &mut buf[0..size] )
+			return Pin::new( &mut self.inner ).poll_read( cx, &mut buf[0..size] );
 		}
+
 
 		Pin::new( &mut self.inner ).poll_read( cx, buf )
 	}
@@ -107,16 +105,17 @@ impl<T> AsyncWrite for Sketchy<T> where T: AsyncWrite + Unpin
 			return Poll::Pending;
 		}
 
+
 		// Buffer 0 is an error from the caller and buffer 1 means we are not allowed to make it 0,
 		// so no point in running this part.
 		//
-		if buf.len() > 1 && self.bd.please( "AsyncWrite::poll_write - return Partial?", 0.5 )
+		if    buf.len() > 1
+		   && self.bd.please( "AsyncWrite::poll_write - return Partial?", 0.5 )
 		{
 			// It's important we don't allow zero here, since that usually means that the stream has ended.
 			//
 			let size = self.bd.pick( "AsyncWrite::poll_write - buffer size", 1..buf.len() );
-
-			return Pin::new( &mut self.inner ).poll_write( cx, &buf[0..size] )
+			return Pin::new( &mut self.inner ).poll_write( cx, &buf[0..size] );
 		}
 
 
@@ -124,7 +123,8 @@ impl<T> AsyncWrite for Sketchy<T> where T: AsyncWrite + Unpin
 	}
 
 
-	fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll< io::Result<()> >
+
+	fn poll_flush( mut self: Pin<&mut Self>, cx: &mut Context<'_> ) -> Poll< io::Result<()> >
 	{
 		if self.bd.please( "AsyncWrite::poll_flush - return Pending?", 0.5 )
 		{
@@ -132,8 +132,8 @@ impl<T> AsyncWrite for Sketchy<T> where T: AsyncWrite + Unpin
 			return Poll::Pending;
 		}
 
-		Pin::new( &mut self.inner ).poll_flush( cx )
 
+		Pin::new( &mut self.inner ).poll_flush(cx)
 	}
 
 
@@ -145,6 +145,7 @@ impl<T> AsyncWrite for Sketchy<T> where T: AsyncWrite + Unpin
 			return Poll::Pending;
 		}
 
-		Pin::new( &mut self.inner ).poll_close( cx )
+
+		Pin::new( &mut self.inner ).poll_close(cx)
 	}
 }

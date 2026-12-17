@@ -5,29 +5,33 @@
 //
 use
 {
-	futures_ringbuf    :: { *                        } ,
-	futures            :: { SinkExt, StreamExt, join } ,
 	asynchronous_codec :: { Framed, LinesCodec       } ,
+	futures            :: { join, SinkExt, StreamExt } ,
+	futures_ringbuf    :: { *                        } ,
 };
 
 
-#[async_std::main]
+
+#[ async_std::main ]
 //
 async fn main()
 {
-	let mock = RingBuffer::new( 13 );
-	let (mut writer, mut reader) = Framed::new( mock, LinesCodec{} ).split();
+	let mock                     = RingBuffer::new(13);
+	let (mut writer, mut reader) = Framed::new( mock, LinesCodec {} ).split();
 
 
 	let send_task = async move
 	{
 		writer.send( "Hello World\n".to_string() ).await.expect( "send" );
+
 		println!( "sent first line" );
 
 		writer.send( "Second line\n".to_string() ).await.expect( "send" );
+
 		println!( "sent second line" );
 
 		writer.close().await.expect( "close sender" );
+
 		println!( "sink closed" );
 	};
 
@@ -37,17 +41,13 @@ async fn main()
 		// If we would return here, the second line will never get sent because the buffer is full.
 		//
 		// return;
-
 		while let Some(msg) = reader.next().await.transpose().expect( "receive message" )
 		{
 			println!( "Received: {:#?}", msg );
 		}
 	};
 
-
 	// Poll them in concurrently
 	//
 	join!( send_task, receive_task );
 }
-
-
