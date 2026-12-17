@@ -29,10 +29,6 @@ ergo-pin = "^0.1"
 futures-test = "^0.3"
 pretty_assertions = "^1"
 
-[dev-dependencies.async-std]
-features = ["attributes"]
-version = "^1"
-
 [dev-dependencies.tokio]
 features = ["io-util"]
 version = "^1"

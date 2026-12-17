@@ -5,16 +5,20 @@
 //
 use
 {
-	asynchronous_codec :: { Framed, LinesCodec       } ,
-	futures            :: { join, SinkExt, StreamExt } ,
-	futures_ringbuf    :: { *                        } ,
+	asynchronous_codec :: { Framed, LinesCodec                           } ,
+	futures            :: { executor::block_on, join, SinkExt, StreamExt } ,
+	futures_ringbuf    :: { *                                            } ,
 };
 
 
+fn main()
+{
+	block_on( run() );
+}
 
-#[ async_std::main ]
-//
-async fn main()
+
+
+async fn run()
 {
 	let mock                     = RingBuffer::new(13);
 	let (mut writer, mut reader) = Framed::new( mock, LinesCodec {} ).split();

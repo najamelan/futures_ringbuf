@@ -3,16 +3,21 @@
 //!
 use
 {
+	futures::executor  :: { block_on                    } ,
 	futures_ringbuf    :: { *                           } ,
 	tokio::io          :: { AsyncReadExt, AsyncWriteExt } ,
 	tokio_util::compat :: { FuturesAsyncReadCompatExt   } ,
 };
 
 
+fn main()
+{
+	block_on( run() );
+}
 
-#[ async_std::main ]
-//
-async fn main()
+
+
+async fn run()
 {
 	// Buffer of 10 bytes in each direction.
 	// When it's full it will return pending on writing and when it's empty it returns

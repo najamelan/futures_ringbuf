@@ -116,9 +116,13 @@ use
 };
 
 
-#[ async_std::main ]
-//
-async fn main()
+fn main()
+{
+   block_on( run() );
+}
+
+
+async fn run()
 {
    let mock = RingBuffer::new( 13 );
    let (mut writer, mut reader) = Framed::new( mock, LinesCodec{} ).split();
@@ -175,9 +179,13 @@ use
 };
 
 
-#[ async_std::main ]
-//
-async fn main()
+fn main()
+{
+   block_on( run() );
+}
+
+
+async fn run()
 {
    // Buffer of 10 bytes in each direction. The buffer size always refers to the writing side, so here
    // the first 10 means the server can write 10 bytes before it's buffer is full.

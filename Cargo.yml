@@ -80,7 +80,6 @@ dev-dependencies:
   ergo-pin          : ^0.1
   tokio             : { version: ^1, features: [ io-util ] }
   tokio-util        : { version: ^0.7, features: [ codec, compat ] }
-  async-std         : { version: ^1  , features: [ attributes ] }
 
 build-dependencies:
 

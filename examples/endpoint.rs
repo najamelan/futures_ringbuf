@@ -1,14 +1,18 @@
 use
 {
-	futures         :: { AsyncReadExt, AsyncWriteExt } ,
-	futures_ringbuf :: { *                           } ,
+	futures         :: { executor::block_on, AsyncReadExt, AsyncWriteExt } ,
+	futures_ringbuf :: { *                                               } ,
 };
 
 
+fn main()
+{
+	block_on( run() );
+}
 
-#[ async_std::main ]
-//
-async fn main()
+
+
+async fn run()
 {
 	// Buffer of 10 bytes in each direction.
 	// When it's full it will return pending on writing and when it's empty it returns
