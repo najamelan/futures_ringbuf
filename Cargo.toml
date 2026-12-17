@@ -1,4 +1,8 @@
 # Auto-generated from "Cargo.yml"
+[[bench]]
+harness = false
+name = "throughput"
+
 [build-dependencies]
 rustc_version = "^0.4"
 
@@ -59,6 +63,10 @@ targets = []
 codegen-units = 1
 
 [target]
+[target."cfg(not( target_arch = \"wasm32\" ))"]
+[target."cfg(not( target_arch = \"wasm32\" ))".dev-dependencies]
+criterion = "^0.8"
+
 [target."cfg(target_arch = \"wasm32\")"]
 [target."cfg(target_arch = \"wasm32\")".dependencies]
 [target."cfg(target_arch = \"wasm32\")".dependencies.getrandom]

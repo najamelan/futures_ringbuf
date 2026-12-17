@@ -222,7 +222,9 @@ Please check out the [contribution guidelines](https://github.com/najamelan/futu
 
 ### Testing
 
-`cargo test`
+`cargo test`, and `ci/wasm.bash` for the tests on wasm.
+
+`cargo bench` measures the throughput, across threads and on one thread.
 
 On WASM, after [installing wasm-pack](https://rustwasm.github.io/wasm-pack/):
 
