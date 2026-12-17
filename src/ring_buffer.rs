@@ -16,6 +16,10 @@ use crate::import::*;
 //
 pub struct RingBuffer<T> { reader: ReadHalf<T>, writer: WriteHalf<T> }
 /// The reading end of a [`RingBuffer`]. Implements `AsyncRead` for `u8`.
+///
+/// When it's dropped, writes that still fit in the buffer succeed, like on the send buffer of a
+/// socket, but once the buffer is full the writer gets [`std::io::ErrorKind::BrokenPipe`] instead
+/// of waiting forever for a reader that is gone.
 //
 pub struct ReadHalf<T> { pub(crate) consumer: rtrb::Consumer<T>, pub(crate) shared: Arc<Shared> }
 /// The writing end of a [`RingBuffer`]. Implements `AsyncWrite` for `u8`. Dropping it closes the
@@ -33,6 +37,7 @@ pub(crate) struct Shared
 	pub(crate) read_waker : AtomicWaker ,
 	pub(crate) write_waker: AtomicWaker ,
 	pub(crate) closed     : AtomicBool  ,
+	pub(crate) reader_gone: AtomicBool  ,
 }
 
 
@@ -199,6 +204,19 @@ impl<T> Drop for WriteHalf<T>
 	fn drop( &mut self )
 	{
 		self.close_buffer();
+	}
+}
+
+
+// Our own flag rather than rtrb's `is_abandoned`: rtrb only sets that when the consumer is dropped,
+// after this runs, so a writer woken here could still see the reader as alive and wait forever.
+//
+impl<T> Drop for ReadHalf<T>
+{
+	fn drop( &mut self )
+	{
+		self.shared.reader_gone.store( true, Release );
+		self.shared.write_waker.wake();
 	}
 }
 

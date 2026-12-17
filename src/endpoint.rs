@@ -20,6 +20,10 @@ use crate::{ import::*, ReadHalf, RingBuffer, WriteHalf };
 ///
 /// If the remote endpoint is pending on a read, the task will be woken up when calling `close` or dropping
 /// this endpoint.
+///
+/// When the remote endpoint is dropped, writes on this one that still fit in the buffer succeed, like on the
+/// send buffer of a socket, but once it's full they return [`std::io::ErrorKind::BrokenPipe`] instead of
+/// `Pending`, so a task doesn't wait forever for a peer that is gone.
 //
 #[ derive( Debug ) ]
 //

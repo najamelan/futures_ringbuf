@@ -85,7 +85,8 @@ buffer is a lock-free single producer, single consumer ring buffer from [`rtrb`]
 
 The reader will return `Poll::Pending` when the buffer is empty, and the writer when the buffer is full. They will
 wake each other up when new data/space is available. Closing or dropping the `WriteHalf` ends the stream: the reader
-gets the remaining data and then `Ok(0)`.
+gets the remaining data and then `Ok(0)`. When the `ReadHalf` is dropped, writes that still fit in the buffer succeed,
+like on the send buffer of a socket, but once it's full, the writer gets a `BrokenPipe` error instead of waiting forever.
 
 To put data in the buffer before using it, just write it: as long as it fits, writing returns right away.
 

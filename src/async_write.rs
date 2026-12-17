@@ -7,6 +7,10 @@ impl AsyncWrite for WriteHalf<u8>
 	/// Will return Poll::Pending when the buffer is full. AsyncRead impl will wake up this task
 	/// when new place is made.
 	/// This method returns a `io::ErrorKind::NotConnected` error if called after `poll_close`.
+	///
+	/// When the [`ReadHalf`](crate::ReadHalf) has been dropped, writes that fit in the buffer still
+	/// succeed, but when it's full, this returns a `io::ErrorKind::BrokenPipe` error instead of
+	/// `Poll::Pending`, as nobody will make place anymore.
 	//
 	fn poll_write( self: Pin<&mut Self>, cx: &mut Context<'_>, src: &[u8] ) -> Poll< Result<usize, io::Error> >
 	{
@@ -37,18 +41,26 @@ impl AsyncWrite for WriteHalf<u8>
 		}
 
 
-		// The buffer is full. Store our waker so readers can wake us up when they have consumed some data.
-		// Only then try again, so we can't miss a read that happens in between.
+		// The buffer is full. Store our waker so readers can wake us up when they have consumed some data,
+		// or when the reader is dropped. Only then check again, so we can't miss a read or a drop that
+		// happens in between.
 		//
 		this.shared.write_waker.register( cx.waker() );
 
-		let wrote = this.producer.push_partial_slice(src).0.len();
+		let reader_gone = this.shared.reader_gone.load( Acquire );
+		let wrote       = this.producer.push_partial_slice(src).0.len();
 
 		if wrote != 0
 		{
 			this.shared.read_waker.wake();
 
 			Poll::Ready( Ok(wrote) )
+		}
+		// Nobody will ever make place again.
+		//
+		else if reader_gone
+		{
+			Err( io::ErrorKind::BrokenPipe.into() ).into()
 		}
 
 		else { Poll::Pending }

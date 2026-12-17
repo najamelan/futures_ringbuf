@@ -6,6 +6,7 @@
 // ✔ read remaining data after close
 // ✔ wake up pending reader after call to close
 // - wake up pending reader after drop (requires an async drop)
+// ✔ write to a full buffer after the remote endpoint is dropped returns BrokenPipe
 //
 use
 {
@@ -190,4 +191,31 @@ fn drop_wake_pending()
 	// when it should if the order of clt and svr are reversed here.
 	//
 	block_on( join(clt, svr) );
+}
+
+
+
+#[ test ]
+//
+fn drop_remote_broken_pipe()
+{
+	block_on( async
+	{
+		let (mut server, client) = Endpoint::pair( 4, 4 );
+
+		drop( client );
+
+		server.write_all( b"abcd" ).await.expect( "write that fits" );
+
+		// Poll by hand, so a regression fails instead of hanging.
+		//
+		let     waker = noop_waker();
+		let mut cx    = Context::from_waker( &waker );
+
+		match std::pin::Pin::new( &mut server ).poll_write( &mut cx, b"e" )
+		{
+			Poll::Ready( Err(e) ) => assert_eq!( e.kind(), std::io::ErrorKind::BrokenPipe ) ,
+			other                 => panic!( "expected BrokenPipe, got: {other:?}" )        ,
+		}
+	})
 }
