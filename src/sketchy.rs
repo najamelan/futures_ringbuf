@@ -70,8 +70,7 @@ impl<T> AsyncRead for Sketchy<T> where T: AsyncRead + Unpin
 		}
 
 
-		// Buffer 0 is an error from the caller and buffer 1 means we are not allowed to make it 0,
-		// so no point in running this part.
+		// A buffer of 0 or 1 can't be made shorter without making it empty, so no point in running this part.
 		//
 		if    buf.len() > 1
 		   && self.bd.please( "AsyncRead::poll_read - return Partial?", 0.5 )
@@ -100,8 +99,7 @@ impl<T> AsyncWrite for Sketchy<T> where T: AsyncWrite + Unpin
 		}
 
 
-		// Buffer 0 is an error from the caller and buffer 1 means we are not allowed to make it 0,
-		// so no point in running this part.
+		// A buffer of 0 or 1 can't be made shorter without making it empty, so no point in running this part.
 		//
 		if    buf.len() > 1
 		   && self.bd.please( "AsyncWrite::poll_write - return Partial?", 0.5 )
