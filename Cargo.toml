@@ -50,14 +50,13 @@ authors = ["Naja Melan <najamelan@autistici.org>"]
 categories = ["asynchronous", "network-programming", "development-tools::testing"]
 description = "Mock Type implementing AsyncRead/AsyncWrite for testing and examples."
 documentation = "https://docs.rs/futures_ringbuf"
-edition = "2018"
+edition = "2024"
 exclude = ["ci", ".travis.yml", "TODO.md"]
 keywords = ["futures", "mocking", "stream", "testing", "async"]
 license = "Unlicense"
 name = "futures_ringbuf"
 readme = "README.md"
 repository = "https://github.com/najamelan/futures_ringbuf"
-resolver = "2"
 version = "0.4.0"
 
 [package.metadata]

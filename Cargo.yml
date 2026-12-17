@@ -34,8 +34,7 @@ package:
   keywords      : [ futures, mocking, stream, testing, async ]
   categories    : [ asynchronous, network-programming, "development-tools::testing" ]
   license       : Unlicense
-  edition       : '2018'
-  resolver      : '2'
+  edition       : '2024'
   exclude       : [ ci, .travis.yml, TODO.md ]
 
   metadata:
