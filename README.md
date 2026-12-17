@@ -1,7 +1,7 @@
 # futures_ringbuf
 
 [![standard-readme compliant](https://img.shields.io/badge/readme%20style-standard-brightgreen.svg?style=flat-square)](https://github.com/RichardLitt/standard-readme)
-[![Build Status](https://api.travis-ci.org/najamelan/futures_ringbuf.svg?branch=master)](https://travis-ci.org/najamelan/futures_ringbuf)
+[![Build Status](https://github.com/najamelan/futures_ringbuf/workflows/ci/badge.svg?branch=master)](https://github.com/najamelan/futures_ringbuf/actions)
 [![Docs](https://docs.rs/futures_ringbuf/badge.svg)](https://docs.rs/futures_ringbuf)
 [![crates.io](https://img.shields.io/crates/v/futures_ringbuf.svg)](https://crates.io/crates/futures_ringbuf)
 

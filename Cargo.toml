@@ -1,11 +1,4 @@
 # Auto-generated from "Cargo.yml"
-[badges]
-[badges.maintenance]
-status = "actively-developed"
-
-[badges.travis-ci]
-repository = "najamelan/futures_ringbuf"
-
 [build-dependencies]
 rustc_version = "^0.4"
 
@@ -47,7 +40,7 @@ categories = ["asynchronous", "network-programming", "development-tools::testing
 description = "Mock Type implementing AsyncRead/AsyncWrite for testing and examples."
 documentation = "https://docs.rs/futures_ringbuf"
 edition = "2024"
-exclude = ["ci", ".travis.yml", "TODO.md"]
+exclude = ["ci", "TODO.md"]
 keywords = ["futures", "mocking", "stream", "testing", "async"]
 license = "Unlicense"
 name = "futures_ringbuf"

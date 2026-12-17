@@ -35,7 +35,7 @@ package:
   categories    : [ asynchronous, network-programming, "development-tools::testing" ]
   license       : Unlicense
   edition       : '2024'
-  exclude       : [ ci, .travis.yml, TODO.md ]
+  exclude       : [ ci, TODO.md ]
 
   metadata:
     docs:
@@ -50,12 +50,6 @@ features:
 
   # This enables the Sketchy and Dictator types.
   sketchy: [ rand, rand_chacha, getrandom ]
-
-
-badges:
-
-  maintenance: { status     : actively-developed        }
-  travis-ci  : { repository : najamelan/futures_ringbuf }
 
 
 dependencies:
