@@ -39,7 +39,7 @@ pub(crate) struct Shared
 
 impl<T> RingBuffer<T>
 {
-	/// Create a new RingBuffer<T> with a defined capacity. Note that `capacity != length`, similar
+	/// Create a new `RingBuffer<T>` with a defined capacity. Note that `capacity != length`, similar
 	/// to Vec.
 	///
 	/// # Panics

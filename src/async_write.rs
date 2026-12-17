@@ -141,7 +141,7 @@ mod tests
 
 			// write 1
 			//
-			let arr = [b'a'];
+			let arr = *b"a";
 
 			AsyncWriteExt::write( &mut ring, &arr ).await.expect( "write" );
 
@@ -153,11 +153,11 @@ mod tests
 
 			// write 2
 			//
-			let arr = [b'b'];
+			let arr = *b"b";
 
 			AsyncWriteExt::write( &mut ring, &arr ).await.expect( "write" );
 
-			let arr = [b'c'];
+			let arr = *b"c";
 
 			AsyncWriteExt::write( &mut ring, &arr ).await.expect( "write" );
 
@@ -170,17 +170,17 @@ mod tests
 
 			// write 3
 			//
-			let arr = [b'd'];
+			let arr = *b"d";
 
 			AsyncWriteExt::write( &mut ring, &arr ).await.expect( "write" );
 
-			let arr = [b'e'];
+			let arr = *b"e";
 
 			AsyncWriteExt::write( &mut ring, &arr ).await.expect( "write" );
 
 			let     (waker, count) = new_count_waker();
 			let mut cx             = Context::from_waker( &waker );
-			let     arr            = [b'f'];
+			let     arr            = *b"f";
 
 			assert!(  AsyncWrite::poll_write(Pin::new(&mut ring), &mut cx, &arr).is_pending() );
 			assert!( !ring.is_empty()                                                         );
@@ -264,7 +264,7 @@ mod tests
 
 			ring.close().await.unwrap();
 
-			let arr = [b'a'];
+			let arr = *b"a";
 
 
 			assert_eq!

@@ -140,7 +140,7 @@ mod tests
 
 			// Write one back, verify read_waker get's woken up and we can read again
 			//
-			let arr = [b'c'];
+			let arr = *b"c";
 
 			AsyncWriteExt::write( &mut ring, &arr ).await.expect( "write" );
 
@@ -178,9 +178,9 @@ mod tests
 	{
 		block_on( async
 		{
-			let mut ring     = RingBuffer::<u8>::new(2) ;
-			let mut read_buf = [ 0u8; 1 ]               ;
-			let     arr      = [ b'a'   ]               ;
+			let mut ring     = RingBuffer::<u8>::new(2);
+			let mut read_buf = [0u8; 1];
+			let     arr      = *b"a";
 
 			AsyncWriteExt::write( &mut ring, &arr ).await.expect( "write" );
 			ring.close().await.unwrap();

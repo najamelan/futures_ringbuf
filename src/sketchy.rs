@@ -14,30 +14,24 @@ use crate::{ import::*, Dictator };
 /// # Example
 ///
 /// ```
-/// #[test]
+/// use futures_ringbuf::{ Dictator, Endpoint, Sketchy };
+///
+/// // Make sure to log for failing tests, so you can rerun with the same seed.
+/// // futures_ringbuf logs any decisions made by `Sketchy` and the seed with the
+/// // `log` crate, so install a logger in your tests.
+///
+/// // Since we want to test a random combination of events (pending, partial buffer fills, normal behavior)
+/// // let's run this several times.
 /// //
-/// fn my_test()
+/// for _ in 0..500
 /// {
-///    // Make sure to log for failing tests, so you can rerun with the same seed.
-///    // futures-ringbuf will log any decisions made by `Sketchy` and will log the
-///    // seed.
-///    //
-///    let _ = flexi_logger::Logger::with_str( "trace" ).start();
+///    let seed             = Dictator::new_seed();
+///    let (server, client) = Endpoint::pair( 64, 64 );
+///    let server           = Sketchy::new( server, seed );
+///    let client           = Sketchy::new( client, seed );
 ///
-///    // Since we want to test a random combination of events (pending, partial buffer fills, normal behavior)
-///    // let's run this several times.
-///    //
-///    for _ in 0..500
-///    {
-///       let seed = Dictator::seed();
-///       let (server, client) = Endpoint::pair( 64, 64 );
-///       let server = Sketchy::new( server, seed );
-///       let client = Sketchy::new( client, seed );
-///
-///
-///       // now use AsyncRead/AsyncWrite on server and client to test your code,
-///       // eg. a codec implementation.
-///    }
+///    // now use AsyncRead/AsyncWrite on server and client to test your code,
+///    // eg. a codec implementation.
 /// }
 /// ```
 //
