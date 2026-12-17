@@ -46,14 +46,14 @@ With [cargo yaml](https://gitlab.com/storedbox/cargo-yaml):
 ```yaml
 dependencies:
 
-   futures_ringbuf: ^0.4
+   futures_ringbuf: ^0.5
 ```
 
 With raw Cargo.toml
 ```toml
 [dependencies]
 
-    futures_ringbuf = "^0.4"
+    futures_ringbuf = "^0.5"
 ```
 
 ### Upgrade
