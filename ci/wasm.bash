@@ -8,5 +8,7 @@ set -e
 #
 set -x
 
+export RUSTFLAGS="-D warnings"
+
 wasm-pack test --headless --firefox --release
 wasm-pack test --headless --firefox -- --all-features

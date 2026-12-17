@@ -8,6 +8,5 @@ set -e
 #
 set -x
 
-cargo clean
-cargo +nightly clippy --tests --examples --benches --all-features -- -D warnings
-
+cargo clippy --tests --examples --benches --all-features -- -D warnings
+cargo clippy --target wasm32-unknown-unknown --tests --all-features -- -D warnings

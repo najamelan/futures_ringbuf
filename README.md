@@ -1,21 +1,22 @@
 # futures_ringbuf
 
 [![standard-readme compliant](https://img.shields.io/badge/readme%20style-standard-brightgreen.svg?style=flat-square)](https://github.com/RichardLitt/standard-readme)
-[![Build Status](https://api.travis-ci.org/najamelan/futures_ringbuf.svg?branch=master)](https://travis-ci.org/najamelan/futures_ringbuf)
+[![Build Status](https://github.com/najamelan/futures_ringbuf/workflows/ci/badge.svg?branch=master)](https://github.com/najamelan/futures_ringbuf/actions)
 [![Docs](https://docs.rs/futures_ringbuf/badge.svg)](https://docs.rs/futures_ringbuf)
 [![crates.io](https://img.shields.io/crates/v/futures_ringbuf.svg)](https://crates.io/crates/futures_ringbuf)
 
 
-> A ringbuffer that implements AsyncRead/AsyncWrite.
+> A ringbuffer that implements AsyncRead/AsyncWrite, and Stream/Sink for any type.
 
 It can be used for testing async network crates cross-platform without having to make TCP connections. The crate provides a type `Endpoint` which allows creating both ends of a fake network stream with a ringbuffer in each direction.
 It facilitates testing more complex situations like back pressure.
 
-It can also be used as an in memory buffer for communicating between async tasks. I haven't done benchmarks yet.
+It can also be used as an in memory buffer for communicating between async tasks or threads. The reading and writing
+halves don't lock each other, so they can run on different threads at full speed.
 
 There are currently 2 versions of the AsyncRead/Write traits. The _futures-rs_ version and the _tokio_ version. This crate implements the futures version. You can get the tokio version by using [`tokio_util::compat`](https://docs.rs/tokio-util/latest/tokio_util/compat/index.html).
 
-Data in transit is held in an internal RingBuffer from the [ringbuf crate](https://crates.io/crates/ringbuf).
+Data in transit is held in a lock-free ring buffer from the [rtrb crate](https://crates.io/crates/rtrb).
 
 When the `sketchy` feature is enabled, a type [`Sketchy`] is available that randomizes the behavior of the in memory buffers which would otherwise always be ready which isn't very realistic for testing code that will run against actual network connections later. This will randomly return pending and fill only partial buffers.
 
@@ -24,10 +25,12 @@ When the `sketchy` feature is enabled, a type [`Sketchy`] is available that rand
 - [Install](#install)
    - [Upgrade](#upgrade)
    - [Dependencies](#dependencies)
+   - [Features](#features)
 - [Security](#security)
 - [Usage](#usage)
    - [WASM](#wasm)
    - [Basic Example](#basic-example)
+   - [Endpoint](#endpoint)
    - [Endpoint Example](#endpoint-example)
 - [API](#api)
 - [Contributing](#contributing)
@@ -43,14 +46,14 @@ With [cargo yaml](https://gitlab.com/storedbox/cargo-yaml):
 ```yaml
 dependencies:
 
-   futures_ringbuf: ^0.4
+   futures_ringbuf: ^0.5
 ```
 
 With raw Cargo.toml
 ```toml
 [dependencies]
 
-    futures_ringbuf = "^0.4"
+    futures_ringbuf = "^0.5"
 ```
 
 ### Upgrade
@@ -68,32 +71,42 @@ The `sketchy` feature will turn on the `Sketchy` type which allows randomly chan
 
 ## Security
 
-This crate uses `#![ forbid(unsafe_code) ]`, but it's dependencies use quite some unsafe. On first sight the unsafe usage in `ringbuf` looks sound, but I haven't scrutinized every detail of it and it's not documented.
-A lot of unsafe code is present in the futures library, which I haven't reviewed.
+This crate uses `#![ forbid(unsafe_code) ]`, but its dependencies use quite some unsafe. The ring buffer itself comes from
+[`rtrb`](https://docs.rs/rtrb), which is tested with Miri and ThreadSanitizer. A lot of unsafe code is present in the futures
+library, which I haven't reviewed.
 
 
 ## Usage
 
-The crate provides a `RingBuffer<T>` struct which implements `AsyncRead`/`AsyncWrite` from the futures library
-when `T` is u8. You can now call `split` provided by `AsyncRead` and treat them as both ends of a network connection.
+The crate provides a `RingBuffer<u8>` struct which implements `AsyncRead`/`AsyncWrite` from the futures library.
+Used as one object, you read back what you wrote. With `RingBuffer::split` you get a `ReadHalf` and a `WriteHalf`,
+which you can treat as both ends of a network connection, from different tasks or threads. They don't lock: the
+buffer is a lock-free single producer, single consumer ring buffer from [`rtrb`](https://docs.rs/rtrb).
 
 The reader will return `Poll::Pending` when the buffer is empty, and the writer when the buffer is full. They will
-wake each other up when new data/space is available.
+wake each other up when new data/space is available. Closing or dropping the `WriteHalf` ends the stream: the reader
+gets the remaining data and then `Ok(0)`. When the `ReadHalf` is dropped, writes that still fit in the buffer succeed,
+like on the send buffer of a socket, but once it's full, the writer gets a `BrokenPipe` error instead of waiting forever.
 
-If you want to play with `std::io::Read`/`std::io::Write`, check out the `ringbuf` crate directly, as it's `Producer` and
+To put data in the buffer before using it, just write it: as long as it fits, writing returns right away.
+
+`Endpoint` combines two ring buffers into a duplex connection, to mock a network connection.
+
+If you want to play with `std::io::Read`/`std::io::Write`, check out the `rtrb` crate directly, as its `Producer` and
 `Consumer` types implement these traits, so I didn't include them here.
 
-I haven't yet included `Stream<T>`, `Sink<T>`, because on `u8` that doesn't make much sense, but if there is demand,
-it can definitely be added.
+For other types than `u8`, `AsyncRead`/`AsyncWrite` don't apply, as they are defined on bytes. Instead, `RingBuffer<T>`
+and its halves implement `Stream<Item = T>` and `Sink<T>` for any `T`, which makes the split halves a bounded, lock-free
+channel between one sender and one receiver. They behave like the bytes: the stream ends after the remaining items when the
+`WriteHalf` is closed or dropped, and a full buffer without `ReadHalf` returns a `BrokenPipe` error.
 
-The requirements on `T` are `T: Sized + Copy`.
-
-If you want to seed the buffer before using it with futures_ringbuf, you can use the `Producer` and `Consumer` types of ringbuf. `futures_ringbuf::RingBuffer` implements `From< (Producer<T>, Consumer<T>) >`.
+For `u8` both are implemented. If you import both `AsyncWriteExt` and `SinkExt`, methods they share like `close` and
+`flush` are ambiguous, so call them as `AsyncWriteExt::close( &mut ring )`.
 
 
 ### WASM
 
-This crate works on WASM. See the [integration test](https://github.com/najamelan/futures_ringbuf/tree/master/test/wasm.rs) for some code.
+This crate works on WASM. See the [integration test](https://github.com/najamelan/futures_ringbuf/tree/master/tests/wasm.rs) for some code.
 
 
 ### Basic example
@@ -112,9 +125,13 @@ use
 };
 
 
-#[ async_std::main ]
-//
-async fn main()
+fn main()
+{
+   block_on( run() );
+}
+
+
+async fn run()
 {
    let mock = RingBuffer::new( 13 );
    let (mut writer, mut reader) = Framed::new( mock, LinesCodec{} ).split();
@@ -171,9 +188,13 @@ use
 };
 
 
-#[ async_std::main ]
-//
-async fn main()
+fn main()
+{
+   block_on( run() );
+}
+
+
+async fn run()
 {
    // Buffer of 10 bytes in each direction. The buffer size always refers to the writing side, so here
    // the first 10 means the server can write 10 bytes before it's buffer is full.
@@ -207,7 +228,9 @@ Please check out the [contribution guidelines](https://github.com/najamelan/futu
 
 ### Testing
 
-`cargo test`
+`cargo test`, and `ci/wasm.bash` for the tests on wasm.
+
+`cargo bench` measures the throughput, across threads and on one thread.
 
 On WASM, after [installing wasm-pack](https://rustwasm.github.io/wasm-pack/):
 

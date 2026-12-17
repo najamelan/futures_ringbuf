@@ -1,10 +1,7 @@
 # Auto-generated from "Cargo.yml"
-[badges]
-[badges.maintenance]
-status = "actively-developed"
-
-[badges.travis-ci]
-repository = "najamelan/futures_ringbuf"
+[[bench]]
+harness = false
+name = "throughput"
 
 [build-dependencies]
 rustc_version = "^0.4"
@@ -12,26 +9,22 @@ rustc_version = "^0.4"
 [dependencies]
 futures = "^0.3"
 log = "^0.4"
-ringbuf = "^0.3"
+rtrb = "^0.4"
 
 [dependencies.rand]
 optional = true
-version = "^0.8"
+version = "^0.10"
 
 [dependencies.rand_chacha]
 optional = true
-version = "^0.3"
+version = "^0.10"
 
 [dev-dependencies]
 assert_matches = "^1"
-asynchronous-codec = "^0.6"
+asynchronous-codec = "^0.7"
 ergo-pin = "^0.1"
 futures-test = "^0.3"
 pretty_assertions = "^1"
-
-[dev-dependencies.async-std]
-features = ["attributes"]
-version = "^1"
 
 [dev-dependencies.tokio]
 features = ["io-util"]
@@ -50,15 +43,14 @@ authors = ["Naja Melan <najamelan@autistici.org>"]
 categories = ["asynchronous", "network-programming", "development-tools::testing"]
 description = "Mock Type implementing AsyncRead/AsyncWrite for testing and examples."
 documentation = "https://docs.rs/futures_ringbuf"
-edition = "2018"
-exclude = ["ci", ".travis.yml", "TODO.md"]
+edition = "2024"
+exclude = ["ci", "TODO.md"]
 keywords = ["futures", "mocking", "stream", "testing", "async"]
 license = "Unlicense"
 name = "futures_ringbuf"
 readme = "README.md"
 repository = "https://github.com/najamelan/futures_ringbuf"
-resolver = "2"
-version = "0.4.0"
+version = "0.5.0"
 
 [package.metadata]
 [package.metadata.docs]
@@ -71,12 +63,16 @@ targets = []
 codegen-units = 1
 
 [target]
+[target."cfg(not( target_arch = \"wasm32\" ))"]
+[target."cfg(not( target_arch = \"wasm32\" ))".dev-dependencies]
+criterion = "^0.8"
+
 [target."cfg(target_arch = \"wasm32\")"]
 [target."cfg(target_arch = \"wasm32\")".dependencies]
 [target."cfg(target_arch = \"wasm32\")".dependencies.getrandom]
-features = ["js"]
+features = ["wasm_js"]
 optional = true
-version = "^0.2"
+version = "^0.4"
 
 [target."cfg(target_arch = \"wasm32\")".dev-dependencies]
 wasm-bindgen = "^0.2"

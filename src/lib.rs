@@ -1,10 +1,9 @@
-#![ cfg_attr( nightly, feature(doc_cfg) ) ]
-#![ doc = include_str!("../README.md") ]
-
-#![ doc    ( html_root_url = "https://docs.rs/futures_ringbuf" ) ]
-#![ deny   ( missing_docs                                      ) ]
-#![ forbid ( unsafe_code                                       ) ]
-#![ allow  ( clippy::suspicious_else_formatting                ) ]
+#![ cfg_attr( nightly, feature(doc_cfg)                         ) ]
+#![ doc = include_str!( "../README.md" )                          ]
+#![ doc     ( html_root_url = "https://docs.rs/futures_ringbuf" ) ]
+#![ deny    ( missing_docs                                      ) ]
+#![ forbid  ( unsafe_code                                       ) ]
+#![ allow   ( clippy::suspicious_else_formatting                ) ]
 
 #![ warn
 (
@@ -20,20 +19,23 @@
 	variant_size_differences      ,
 )]
 
+mod ring_buffer;
 
-mod ring_buffer ;
-pub use self::ring_buffer::* ;
+pub use self::ring_buffer::*;
 
 mod async_read  ;
 mod async_write ;
 mod endpoint    ;
+mod sink        ;
+mod stream      ;
 
 pub use endpoint::*;
 
-#[ cfg( feature = "sketchy" ) ] mod dictator        ;
-#[ cfg( feature = "sketchy" ) ] mod sketchy         ;
-#[ cfg( feature = "sketchy" ) ] pub use dictator::* ;
-#[ cfg( feature = "sketchy" ) ] pub use sketchy::*  ;
+
+#[ cfg( feature = "sketchy" ) ] mod dictator;
+#[ cfg( feature = "sketchy" ) ] mod sketchy;
+#[ cfg( feature = "sketchy" ) ] pub use dictator::*;
+#[ cfg( feature = "sketchy" ) ] pub use sketchy::*;
 
 
 // External dependencies
@@ -42,24 +44,19 @@ mod import
 {
 	pub(crate) use
 	{
-		std         :: { fmt, task::Waker                      } ,
-		ringbuf     :: { HeapRb as SyncRingBuffer              } ,
-		futures     :: { AsyncRead, AsyncWrite, AsyncReadExt   } ,
-		futures::io :: { ReadHalf, WriteHalf                   } ,
-		futures     :: { task::noop_waker                      } ,
-		std         :: { io, pin::Pin, task::{ Context, Poll } } ,
+		futures :: { task::AtomicWaker, AsyncRead, AsyncWrite, Sink, Stream                                } ,
+		std     :: { fmt, io, pin::Pin, sync::Arc                                                          } ,
+		std     :: { sync::atomic::{ AtomicBool, Ordering::{ Acquire, Release } }, task::{ Context, Poll } } ,
 	};
 
 
-	#[ cfg(test) ]
+
+	#[ cfg( test ) ]
 	//
 	pub(crate) use
 	{
-		futures           :: { AsyncWriteExt             } ,
-		pretty_assertions :: { assert_eq                 } ,
-		futures           :: { executor::block_on        } ,
-		futures_test      :: { task::{ new_count_waker } } ,
+		futures            :: { executor::block_on, AsyncReadExt, AsyncWriteExt } ,
+		futures_test::task :: { new_count_waker                                 } ,
+		pretty_assertions  :: { assert_eq                                       } ,
 	};
 }
-
-
