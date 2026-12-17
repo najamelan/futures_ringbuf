@@ -11,11 +11,12 @@
 It can be used for testing async network crates cross-platform without having to make TCP connections. The crate provides a type `Endpoint` which allows creating both ends of a fake network stream with a ringbuffer in each direction.
 It facilitates testing more complex situations like back pressure.
 
-It can also be used as an in memory buffer for communicating between async tasks. I haven't done benchmarks yet.
+It can also be used as an in memory buffer for communicating between async tasks or threads. The reading and writing
+halves don't lock each other, so they can run on different threads at full speed.
 
 There are currently 2 versions of the AsyncRead/Write traits. The _futures-rs_ version and the _tokio_ version. This crate implements the futures version. You can get the tokio version by using [`tokio_util::compat`](https://docs.rs/tokio-util/latest/tokio_util/compat/index.html).
 
-Data in transit is held in an internal RingBuffer from the [ringbuf crate](https://crates.io/crates/ringbuf).
+Data in transit is held in a lock-free ring buffer from the [rtrb crate](https://crates.io/crates/rtrb).
 
 When the `sketchy` feature is enabled, a type [`Sketchy`] is available that randomizes the behavior of the in memory buffers which would otherwise always be ready which isn't very realistic for testing code that will run against actual network connections later. This will randomly return pending and fill only partial buffers.
 
@@ -24,10 +25,12 @@ When the `sketchy` feature is enabled, a type [`Sketchy`] is available that rand
 - [Install](#install)
    - [Upgrade](#upgrade)
    - [Dependencies](#dependencies)
+   - [Features](#features)
 - [Security](#security)
 - [Usage](#usage)
    - [WASM](#wasm)
    - [Basic Example](#basic-example)
+   - [Endpoint](#endpoint)
    - [Endpoint Example](#endpoint-example)
 - [API](#api)
 - [Contributing](#contributing)
@@ -97,7 +100,7 @@ it can definitely be added.
 
 ### WASM
 
-This crate works on WASM. See the [integration test](https://github.com/najamelan/futures_ringbuf/tree/master/test/wasm.rs) for some code.
+This crate works on WASM. See the [integration test](https://github.com/najamelan/futures_ringbuf/tree/master/tests/wasm.rs) for some code.
 
 
 ### Basic example
