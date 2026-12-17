@@ -6,7 +6,7 @@
 [![crates.io](https://img.shields.io/crates/v/futures_ringbuf.svg)](https://crates.io/crates/futures_ringbuf)
 
 
-> A ringbuffer that implements AsyncRead/AsyncWrite.
+> A ringbuffer that implements AsyncRead/AsyncWrite, and Stream/Sink for any type.
 
 It can be used for testing async network crates cross-platform without having to make TCP connections. The crate provides a type `Endpoint` which allows creating both ends of a fake network stream with a ringbuffer in each direction.
 It facilitates testing more complex situations like back pressure.
@@ -95,8 +95,13 @@ To put data in the buffer before using it, just write it: as long as it fits, wr
 If you want to play with `std::io::Read`/`std::io::Write`, check out the `rtrb` crate directly, as its `Producer` and
 `Consumer` types implement these traits, so I didn't include them here.
 
-I haven't yet included `Stream<T>`, `Sink<T>`, because on `u8` that doesn't make much sense, but if there is demand,
-it can definitely be added.
+For other types than `u8`, `AsyncRead`/`AsyncWrite` don't apply, as they are defined on bytes. Instead, `RingBuffer<T>`
+and its halves implement `Stream<Item = T>` and `Sink<T>` for any `T`, which makes the split halves a bounded, lock-free
+channel between one sender and one receiver. They behave like the bytes: the stream ends after the remaining items when the
+`WriteHalf` is closed or dropped, and a full buffer without `ReadHalf` returns a `BrokenPipe` error.
+
+For `u8` both are implemented. If you import both `AsyncWriteExt` and `SinkExt`, methods they share like `close` and
+`flush` are ambiguous, so call them as `AsyncWriteExt::close( &mut ring )`.
 
 
 ### WASM

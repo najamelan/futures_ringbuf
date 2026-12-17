@@ -26,6 +26,8 @@ pub use self::ring_buffer::*;
 mod async_read  ;
 mod async_write ;
 mod endpoint    ;
+mod sink        ;
+mod stream      ;
 
 pub use endpoint::*;
 
@@ -42,7 +44,7 @@ mod import
 {
 	pub(crate) use
 	{
-		futures :: { task::AtomicWaker, AsyncRead, AsyncWrite                                              } ,
+		futures :: { task::AtomicWaker, AsyncRead, AsyncWrite, Sink, Stream                                } ,
 		std     :: { fmt, io, pin::Pin, sync::Arc                                                          } ,
 		std     :: { sync::atomic::{ AtomicBool, Ordering::{ Acquire, Release } }, task::{ Context, Poll } } ,
 	};

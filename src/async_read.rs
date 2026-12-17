@@ -67,7 +67,7 @@ impl AsyncRead for RingBuffer<u8>
 	//
 	fn poll_read( self: Pin<&mut Self>, cx: &mut Context<'_>, dst: &mut [u8] ) -> Poll< Result<usize, io::Error> >
 	{
-		Pin::new( self.get_mut().reader_mut() ).poll_read( cx, dst )
+		AsyncRead::poll_read( Pin::new(self.get_mut().reader_mut()), cx, dst )
 	}
 }
 

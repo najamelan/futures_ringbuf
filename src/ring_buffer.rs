@@ -1,7 +1,8 @@
 use crate::import::*;
 
 
-/// A RingBuffer that implements `AsyncRead` and `AsyncWrite` from the futures library.
+/// A RingBuffer that implements `AsyncRead` and `AsyncWrite` from the futures library for `u8`, and
+/// `Stream` and `Sink` for any `T`.
 ///
 /// Used as one object, its reads and writes are connected to a single ring buffer. It's good for
 /// low level unit tests (eg. framing a connection with a codec) and verifying that a codec writes
@@ -15,14 +16,14 @@ use crate::import::*;
 /// If you want to mock a network connection, use [Endpoint](crate::Endpoint).
 //
 pub struct RingBuffer<T> { reader: ReadHalf<T>, writer: WriteHalf<T> }
-/// The reading end of a [`RingBuffer`]. Implements `AsyncRead` for `u8`.
+/// The reading end of a [`RingBuffer`]. Implements `Stream`, and `AsyncRead` for `u8`.
 ///
 /// When it's dropped, writes that still fit in the buffer succeed, like on the send buffer of a
 /// socket, but once the buffer is full the writer gets [`std::io::ErrorKind::BrokenPipe`] instead
 /// of waiting forever for a reader that is gone.
 //
 pub struct ReadHalf<T> { pub(crate) consumer: rtrb::Consumer<T>, pub(crate) shared: Arc<Shared> }
-/// The writing end of a [`RingBuffer`]. Implements `AsyncWrite` for `u8`. Dropping it closes the
+/// The writing end of a [`RingBuffer`]. Implements `Sink`, and `AsyncWrite` for `u8`. Dropping it closes the
 /// buffer, just like `AsyncWriteExt::close`.
 //
 pub struct WriteHalf<T> { pub(crate) producer: rtrb::Producer<T>, pub(crate) shared: Arc<Shared> }

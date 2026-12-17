@@ -83,7 +83,7 @@ impl AsyncWrite for Endpoint
 
 	fn poll_flush( mut self: Pin<&mut Self>, cx: &mut Context<'_> ) -> Poll< io::Result<()> >
 	{
-		let poll = Pin::new( &mut self.writer ).poll_flush(cx);
+		let poll = AsyncWrite::poll_flush( Pin::new(&mut self.writer), cx );
 
 		log::trace!( "poll_flush() => {:?}", poll );
 		poll
@@ -92,7 +92,7 @@ impl AsyncWrite for Endpoint
 
 	fn poll_close( mut self: Pin<&mut Self>, cx: &mut Context<'_> ) -> Poll< io::Result<()> >
 	{
-		let poll = Pin::new( &mut self.writer ).poll_close(cx);
+		let poll = AsyncWrite::poll_close( Pin::new(&mut self.writer), cx );
 
 		log::trace!( "poll_close() => {:?}", poll );
 		poll

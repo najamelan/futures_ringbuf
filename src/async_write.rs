@@ -97,7 +97,7 @@ impl AsyncWrite for RingBuffer<u8>
 	//
 	fn poll_write( self: Pin<&mut Self>, cx: &mut Context<'_>, src: &[u8] ) -> Poll< Result<usize, io::Error> >
 	{
-		Pin::new( self.get_mut().writer_mut() ).poll_write( cx, src )
+		AsyncWrite::poll_write( Pin::new(self.get_mut().writer_mut()), cx, src )
 	}
 
 
@@ -105,7 +105,7 @@ impl AsyncWrite for RingBuffer<u8>
 	//
 	fn poll_flush( self: Pin<&mut Self>, cx: &mut Context<'_> ) -> Poll< Result<(), io::Error> >
 	{
-		Pin::new( self.get_mut().writer_mut() ).poll_flush(cx)
+		AsyncWrite::poll_flush( Pin::new(self.get_mut().writer_mut()), cx )
 	}
 
 
@@ -113,7 +113,7 @@ impl AsyncWrite for RingBuffer<u8>
 	//
 	fn poll_close( self: Pin<&mut Self>, cx: &mut Context<'_> ) -> Poll< Result<(), io::Error> >
 	{
-		Pin::new( self.get_mut().writer_mut() ).poll_close(cx)
+		AsyncWrite::poll_close( Pin::new(self.get_mut().writer_mut()), cx )
 	}
 }
 
