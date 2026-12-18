@@ -26,8 +26,12 @@ pub use self::ring_buffer::*;
 mod async_read  ;
 mod async_write ;
 mod endpoint    ;
-mod sink        ;
-mod stream      ;
+
+#[ cfg(not( target_arch = "wasm32" )) ] mod blocking;
+#[ cfg(not( target_arch = "wasm32" )) ] pub use blocking::*;
+
+mod sink   ;
+mod stream ;
 
 pub use endpoint::*;
 
@@ -50,13 +54,16 @@ mod import
 	};
 
 
+	#[ cfg(any( test, not(target_arch = "wasm32") )) ] pub(crate) use futures::{ executor::block_on, AsyncReadExt, AsyncWriteExt };
+	#[ cfg(not( target_arch = "wasm32" )           ) ] pub(crate) use futures::{ SinkExt           , StreamExt                   };
+
+
 
 	#[ cfg( test ) ]
 	//
 	pub(crate) use
 	{
-		futures            :: { executor::block_on, AsyncReadExt, AsyncWriteExt } ,
-		futures_test::task :: { new_count_waker                                 } ,
-		pretty_assertions  :: { assert_eq                                       } ,
+		futures_test::task :: new_count_waker ,
+		pretty_assertions  :: assert_eq       ,
 	};
 }

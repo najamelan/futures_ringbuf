@@ -249,7 +249,7 @@ mod tests
 
 			assert_eq!( count, 0 );
 
-			ring.close().await.expect( "close" );
+			AsyncWriteExt::close( &mut ring ).await.expect( "close" );
 
 			assert_eq!( count, 1 );
 
@@ -274,7 +274,7 @@ mod tests
 		{
 			let mut ring = RingBuffer::<u8>::new(2);
 
-			ring.close().await.unwrap();
+			AsyncWriteExt::close( &mut ring ).await.unwrap();
 
 			let arr = *b"a";
 

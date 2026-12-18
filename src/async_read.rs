@@ -183,7 +183,7 @@ mod tests
 			let     arr      = *b"a";
 
 			AsyncWriteExt::write( &mut ring, &arr ).await.expect( "write" );
-			ring.close().await.unwrap();
+			AsyncWriteExt::close( &mut ring ).await.unwrap();
 			AsyncReadExt::read( &mut ring, &mut read_buf ).await.unwrap();
 
 			assert_eq!( b'a', read_buf[0] );
