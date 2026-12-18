@@ -103,6 +103,13 @@ channel between one sender and one receiver. They behave like the bytes: the str
 For `u8` both are implemented. If you import both `AsyncWriteExt` and `SinkExt`, methods they share like `close` and
 `flush` are ambiguous, so call them as `AsyncWriteExt::close( &mut ring )`.
 
+For code that isn't async, `WriteHalf::into_blocking` and `ReadHalf::into_blocking` give a `BlockingWriter` and a
+`BlockingReader`, which block the thread instead of returning `Pending`. They implement `std::io::Write` and
+`std::io::Read` for `u8`, and have `send` and `recv` for any `T`. The other end can stay async, so a thread that isn't
+async can feed an async task, or the other way around. Don't use them in async code: inside an executor of the futures
+library they panic, and on other executors they block a thread the executor needs. They are not available on wasm,
+where the main thread can't block.
+
 
 ### WASM
 

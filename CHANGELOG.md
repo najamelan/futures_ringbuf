@@ -31,6 +31,10 @@
 
 ### Added
 
+  - `BlockingWriter` and `BlockingReader`, from `WriteHalf::into_blocking` and `ReadHalf::into_blocking`, for code that
+    isn't async: they block the thread instead of returning `Pending`, and implement `std::io::Write` and
+    `std::io::Read` for `u8`, with `send` and `recv` for any `T`. The other end can stay async
+    ([#6](https://github.com/najamelan/futures_ringbuf/issues/6)). Not available on wasm.
   - `Stream<Item = T>` and `Sink<T>` for `RingBuffer<T>` and its halves, for any `T`. Until now only `u8` could be
     used, through `AsyncRead` and `AsyncWrite`. The split halves are a bounded, lock-free channel between one sender
     and one receiver. For `u8` both pairs of traits are implemented, so with both `AsyncWriteExt` and `SinkExt` in
